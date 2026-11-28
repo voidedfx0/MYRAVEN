@@ -311,6 +311,27 @@ export async function POST(request: Request) {
     }
 
     if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
+      // Privy can keep an action in "pending" after the Solana transfer has landed.
+      // Prefer an actual confirmed chain signature; if the action payload omits it,
+      // verify the receiving wallet's balance increase against the pre-transfer snapshot.
+      const pendingSignature = findSignature(action);
+      if (pendingSignature) {
+        const statuses = await rpc("getSignatureStatuses", [[pendingSignature], { searchTransactionHistory: true }]);
+        const chainStatus = statuses?.value?.[0];
+        if (!chainStatus?.err && ["confirmed", "finalized"].includes(String(chainStatus?.confirmationStatus))) {
+          actionStatus = "confirmed";
+        }
+      }
+      if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
+        const liveDestinationBalance = await getBalance(String(customerWallet.wallet_address));
+        const priorDestinationBalance = Number(destinationBalanceBeforeLamports);
+        if (Number.isSafeInteger(priorDestinationBalance) && liveDestinationBalance >= priorDestinationBalance + lamports) {
+          actionStatus = "confirmed";
+        }
+      }
+    }
+
+    if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
       const pending = {
         ...prior,
         mode: "devnet_treasury",
