@@ -15,16 +15,23 @@ const record = (value: unknown): RecordValue =>
   typeof value === "object" && value !== null ? value as RecordValue : {};
 
 async function rpc(method: string, params: unknown[]) {
-  const response = await fetch(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: "myraven-funding-settlement", method, params }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(12000),
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || payload?.error) throw new Error("Solana Devnet RPC request failed.");
-  return payload?.result;
+  const endpoints = [...new Set([process.env.SOLANA_RPC_URL, "https://api.devnet.solana.com"].filter((value): value is string => Boolean(value)))];
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: "myraven-funding-settlement", method, params }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+      });
+      const payload = await response.json().catch(() => null);
+      if (response.ok && !payload?.error && payload?.result !== undefined) return payload.result;
+    } catch {
+      // Try the public Devnet RPC if the configured provider is unavailable.
+    }
+  }
+  throw new Error("Solana Devnet RPC request failed on configured and public endpoints.");
 }
 
 async function getBalance(address: string) {
