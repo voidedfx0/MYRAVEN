@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import NotificationListener from "@/components/notification-listener";
 import GlobalBackButton from "@/components/global-back-button";
+import GlobalMenuButton from "@/components/global-menu-button";
 
 export const metadata: Metadata = {
   title: "MYRAVEN — Money moves. Intelligence connects.",
@@ -20,6 +21,7 @@ export default function RootLayout({
         {children}
         <NotificationListener />
         <GlobalBackButton />
+        <GlobalMenuButton />
       </body>
     </html>
   );
