@@ -7,7 +7,11 @@ export const maxDuration = 60;
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== "Bearer " + secret) {
+  const authorized = Boolean(secret && (
+    request.headers.get("authorization") === "Bearer " + secret ||
+    request.headers.get("x-myraven-cron-secret") === secret
+  ));
+  if (!authorized) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
