@@ -1,5 +1,93 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
+import { PrivyClient } from "@privy-io/node";
+
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
+}
+
+function findSignature(value: unknown, depth = 0): string | null {
+  if (depth > 10 || value === null || value === undefined) return null;
+  if (typeof value === "string") return /^[1-9A-HJ-NP-Za-km-z]{80,100}$/.test(value) ? value : null;
+  if (Array.isArray(value)) {
+    for (const item of value) { const found = findSignature(item, depth + 1); if (found) return found; }
+    return null;
+  }
+  if (typeof value !== "object") return null;
+  for (const child of Object.values(value as Record<string, unknown>)) {
+    const found = findSignature(child, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function signatureConfirmed(signature: string): Promise<boolean> {
+  const response = await fetch(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "myraven-activity-reconcile", method: "getSignatureStatuses", params: [[signature], { searchTransactionHistory: true }] }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error) return false;
+  const status = payload?.result?.value?.[0];
+  return !status?.err && ["confirmed", "finalized"].includes(String(status?.confirmationStatus));
+}
+
+async function reconcilePendingTransfers(userId: string, rows: Array<{ id: string; source_reference: string; status: string; description: string | null }>) {
+  const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+  const appSecret = process.env.PRIVY_APP_SECRET;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!appId || !appSecret || !url || !serviceKey || !rows.length) return;
+  const admin = createSupabaseAdmin(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: wallet } = await admin.from("user_solana_wallets")
+    .select("provider_wallet_reference,status,network,custody_provider")
+    .eq("user_id", userId).maybeSingle();
+  if (!wallet?.provider_wallet_reference || wallet.status !== "provisioned" ||
+      wallet.network !== "solana-devnet" || wallet.custody_provider !== "privy") return;
+  const privy = new PrivyClient({ appId, appSecret });
+  for (const row of rows) {
+    try {
+      const result = await privy.wallets().actions.get(row.source_reference, {
+        wallet_id: String(wallet.provider_wallet_reference),
+        include: "steps",
+      });
+      const root = record(result);
+      const data = record(root.data);
+      const action = record(root.action ?? data.action ?? data ?? root);
+      let status = String(action.status ?? "pending").toLowerCase();
+      if (!["succeeded", "success", "confirmed", "completed", "complete", "failed", "rejected", "cancelled", "canceled", "reverted"].includes(status)) {
+        const signature = findSignature(action);
+        if (signature && await signatureConfirmed(signature)) status = "confirmed";
+      }
+      const succeeded = ["succeeded", "success", "confirmed", "completed", "complete"].includes(status);
+      const failed = ["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status);
+      if (!succeeded && !failed) continue;
+      await admin.from("ledger_transactions").update({ status: succeeded ? "posted" : "failed" })
+        .eq("id", row.id).eq("user_id", userId).eq("status", "pending");
+      if (succeeded) {
+        const { data: existing } = await admin.from("notifications").select("id")
+          .eq("user_id", userId).contains("data", { action_id: row.source_reference }).limit(1);
+        if (!existing?.length) {
+          const sent = String(row.description ?? "").startsWith("Sent ");
+          await admin.from("notifications").insert({
+            user_id: userId,
+            category: "payment",
+            title: sent ? "SOL sent successfully" : "You received SOL 🎉",
+            body: String(row.description ?? "Your SOL transfer") + (sent ? ". Confirmed on Solana Devnet." : ". Confirmed on Solana Devnet and available in your wallet."),
+            data: { action_id: row.source_reference, type: sent ? "sent" : "received", asset: "SOL", network: "solana-devnet" },
+          });
+        }
+      }
+    } catch (error) {
+      console.error("[MYRAVEN activity reconciliation]", row.source_reference, error instanceof Error ? error.message : "unknown error");
+    }
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +102,7 @@ export async function GET() {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Sign in to view activity." }, { status: 401 });
 
-  const [transactionsResult, depositsResult] = await Promise.all([
+  const [initialTransactions, depositsResult] = await Promise.all([
     supabase.from("ledger_transactions")
       .select("id,source_type,source_reference,status,description,created_at")
       .eq("user_id", user.id)
@@ -27,7 +115,22 @@ export async function GET() {
       .limit(10),
   ]);
 
-  if (transactionsResult.error || depositsResult.error) {
+  if (initialTransactions.error || depositsResult.error) {
+    return NextResponse.json({ error: "Recent activity is temporarily unavailable." }, { status: 503 });
+  }
+
+  const pending = (initialTransactions.data ?? []).filter((item) =>
+    item.source_type === "transfer" && item.status === "pending"
+  );
+  await reconcilePendingTransfers(user.id, pending);
+
+  const transactionsResult = await supabase.from("ledger_transactions")
+    .select("id,source_type,source_reference,status,description,created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (transactionsResult.error) {
     return NextResponse.json({ error: "Recent activity is temporarily unavailable." }, { status: 503 });
   }
 
