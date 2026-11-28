@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
@@ -9,16 +8,7 @@ export const maxDuration = 60;
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   const requestUrl = new URL(request.url);
-  const manualKey = requestUrl.searchParams.get("key") ?? "";
-  const expectedManualKey = secret ? createHash("sha256").update(secret).digest() : null;
-  const suppliedManualKey = /^[a-f0-9]{64}$/i.test(manualKey) ? Buffer.from(manualKey, "hex") : Buffer.alloc(0);
-  const manualAuthorized = Boolean(expectedManualKey && suppliedManualKey.length === expectedManualKey.length &&
-    timingSafeEqual(suppliedManualKey, expectedManualKey));
-  const authorized = Boolean(secret && (
-    request.headers.get("authorization") === "Bearer " + secret ||
-    request.headers.get("x-myraven-cron-secret") === secret ||
-    manualAuthorized
-  ));
+  const authorized = Boolean(secret && request.headers.get("authorization") === "Bearer " + secret);
   if (!authorized) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
