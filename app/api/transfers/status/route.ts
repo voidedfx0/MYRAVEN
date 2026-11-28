@@ -43,15 +43,17 @@ export async function GET(request: Request) {
     const data = record(root.data);
     const action = record(root.action ?? data.action ?? data ?? root);
     const status = String(action.status ?? "pending").toLowerCase();
-    if (["succeeded", "failed", "cancelled", "reverted"].includes(status)) {
+    const succeeded = ["succeeded", "success", "confirmed", "completed", "complete"].includes(status);
+    const failed = ["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status);
+    if (succeeded || failed) {
       const { data: activityRows } = await admin.from("ledger_transactions")
         .select("id,user_id,description,status")
         .eq("source_reference", actionId)
         .eq("source_type", "transfer");
       if (activityRows?.length) {
-        const finalLedgerStatus = status === "succeeded" ? "posted" : "failed";
+        const finalLedgerStatus = succeeded ? "posted" : "failed";
         await admin.from("ledger_transactions").update({ status: finalLedgerStatus }).eq("source_reference", actionId).eq("source_type", "transfer");
-        if (status === "succeeded") {
+        if (succeeded) {
           for (const row of activityRows) {
             const { data: existing } = await admin.from("notifications").select("id")
               .eq("user_id", row.user_id).contains("data", { action_id: actionId }).limit(1);
