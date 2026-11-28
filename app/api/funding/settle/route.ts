@@ -199,12 +199,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Treasury settlement is restricted to Solana Devnet test mode." }, { status: 403 });
   }
 
-  const auth = await createClient();
-  const { data: { user }, error: authError } = await auth.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Sign in to settle this funding request." }, { status: 401 });
-
-  let body: { deposit_id?: string };
+  let body: { deposit_id?: string; user_id?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid settlement request." }, { status: 400 }); }
+  const cronSecret = process.env.CRON_SECRET;
+  const cronAuthorized = Boolean(cronSecret && request.headers.get("authorization") === "Bearer " + cronSecret);
+  let userId = "";
+  if (cronAuthorized && /^[0-9a-f-]{36}$/i.test(String(body.user_id ?? ""))) {
+    userId = String(body.user_id);
+  } else {
+    const auth = await createClient();
+    const { data: { user }, error: authError } = await auth.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Sign in to settle this funding request." }, { status: 401 });
+    userId = userId;
+  }
   const depositId = String(body.deposit_id ?? "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(depositId)) return NextResponse.json({ error: "Invalid funding reference." }, { status: 400 });
 
@@ -221,7 +228,7 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdmin(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: deposit, error: depositError } = await admin.from("funding_deposits")
     .select("id,user_id,status,input_amount,input_currency,target_asset,credited_output_amount,metadata")
-    .eq("id", depositId).eq("user_id", user.id).eq("provider_code", "flutterwave").maybeSingle();
+    .eq("id", depositId).eq("user_id", userId).eq("provider_code", "flutterwave").maybeSingle();
   if (depositError || !deposit) return NextResponse.json({ error: "Funding request not found." }, { status: 404 });
   if (deposit.status === "credited" && Number(deposit.credited_output_amount) > 0) {
     return NextResponse.json({ status: "credited", amount: deposit.credited_output_amount, already_credited: true });
@@ -235,7 +242,7 @@ export async function POST(request: Request) {
 
   const { data: customerWallet, error: customerError } = await admin.from("user_solana_wallets")
     .select("wallet_address,provider_wallet_reference,status,network,custody_provider")
-    .eq("user_id", user.id).maybeSingle();
+    .eq("user_id", userId).maybeSingle();
   if (customerError || !customerWallet?.wallet_address || !customerWallet.provider_wallet_reference ||
       customerWallet.status !== "provisioned" || customerWallet.network !== "solana-devnet" || customerWallet.custody_provider !== "privy") {
     return NextResponse.json({ error: "Your MYRAVEN Solana wallet is not ready to receive this funding." }, { status: 409 });
@@ -327,7 +334,7 @@ export async function POST(request: Request) {
       };
       const { error: savePendingError } = await admin.from("funding_deposits")
         .update({ metadata: { ...(deposit.metadata ?? {}), treasury_settlement: settlement } })
-        .eq("id", deposit.id).eq("user_id", user.id).eq("status", "converting");
+        .eq("id", deposit.id).eq("user_id", userId).eq("status", "converting");
       if (savePendingError) throw new Error("Transfer was submitted but its status could not be saved. Refresh funding activity to reconcile it.");
     }
 
@@ -336,7 +343,7 @@ export async function POST(request: Request) {
         status: "recovery_pending",
         failure_code: "treasury_transfer_failed",
         metadata: { ...(deposit.metadata ?? {}), treasury_settlement: { ...prior, action_id: actionId, transfer_status: actionStatus, wallet_credited: false, failed_at: new Date().toISOString() } },
-      }).eq("id", deposit.id).eq("user_id", user.id).eq("status", "converting");
+      }).eq("id", deposit.id).eq("user_id", userId).eq("status", "converting");
       return NextResponse.json({ status: "recovery_pending", error: "The payment was verified, but the treasury transfer failed. Funds were not marked as available." }, { status: 409 });
     }
 
@@ -374,7 +381,7 @@ export async function POST(request: Request) {
         wallet_credited: false,
         updated_at: new Date().toISOString(),
       };
-      await admin.from("funding_deposits").update({ metadata: { ...(deposit.metadata ?? {}), treasury_settlement: pending } }).eq("id", deposit.id).eq("user_id", user.id);
+      await admin.from("funding_deposits").update({ metadata: { ...(deposit.metadata ?? {}), treasury_settlement: pending } }).eq("id", deposit.id).eq("user_id", userId);
       return NextResponse.json({ status: "settlement_pending", actionId, solAmount, message: "Treasury transfer submitted. Waiting for Solana confirmation." }, { status: 202 });
     }
 
@@ -415,13 +422,13 @@ export async function POST(request: Request) {
       blockchain_signature: signature,
       failure_code: null,
       metadata: { ...record(deposit.metadata), treasury_settlement: completed, settlement_diagnostics: null },
-    }).eq("id", deposit.id).eq("user_id", user.id).eq("status", "converting");
+    }).eq("id", deposit.id).eq("user_id", userId).eq("status", "converting");
     if (completeError) throw new Error("On-chain transfer confirmed but the funding record could not be finalized. Refresh activity to reconcile.");
     const { data: fundingNotice } = await admin.from("notifications").select("id")
-      .eq("user_id", user.id).contains("data", { deposit_id: deposit.id }).limit(1);
+      .eq("user_id", userId).contains("data", { deposit_id: deposit.id }).limit(1);
     if (!fundingNotice?.length) {
       const { error: notificationError } = await admin.from("notifications").insert({
-        user_id: user.id,
+        user_id: userId,
         category: "payment",
         title: "SOL funding completed",
         body: "Your " + String(deposit.metadata?.verified_currency ?? deposit.input_currency) + " " +
@@ -435,13 +442,13 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Treasury settlement failed.";
     console.error("[MYRAVEN funding settlement]", { depositId, stage: settlementStage, error: message });
-    const { data: latestDeposit } = await admin.from("funding_deposits").select("metadata").eq("id", deposit.id).eq("user_id", user.id).maybeSingle();
+    const { data: latestDeposit } = await admin.from("funding_deposits").select("metadata").eq("id", deposit.id).eq("user_id", userId).maybeSingle();
     await admin.from("funding_deposits").update({
       metadata: {
         ...record(latestDeposit?.metadata),
         settlement_diagnostics: { stage: settlementStage, last_error: message.slice(0, 240), occurred_at: new Date().toISOString() },
       },
-    }).eq("id", deposit.id).eq("user_id", user.id).eq("status", "converting");
+    }).eq("id", deposit.id).eq("user_id", userId).eq("status", "converting");
     return NextResponse.json({ error: message.slice(0, 240), stage: settlementStage, status: "settlement_error" }, { status: 502 });
   } finally {
     if (lockAcquired) {
