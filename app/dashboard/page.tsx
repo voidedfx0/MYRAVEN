@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AuthActions from "@/components/auth-actions";
 import ServiceHub from "@/components/service-hub";
+import ServiceMenu from "@/components/service-menu";
 import fundingCountriesData from "../../src/data/funding-countries.json";
 import {
   Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone,
@@ -715,7 +716,6 @@ export default function Home() {
     { label: "Payments", icon: ArrowLeftRight, href: "/dashboard?section=payments", key: "payments" },
     { label: "Wallets", icon: Wallet, href: "/dashboard?section=wallets", key: "wallets" },
     { label: "Funding", icon: WalletCards, href: "/dashboard?section=funding", key: "funding" },
-    { label: "Services", icon: CreditCard, href: "/dashboard?section=services", key: "services" },
     { label: "Activity", icon: Activity, href: "/dashboard/activity", key: "activity" },
     { label: "Notifications", icon: Bell, href: "/notifications", key: "notifications" },
     { label: "Account details", icon: Wallet, href: "/dashboard/account-details", key: "account" },
@@ -775,6 +775,7 @@ export default function Home() {
         <nav className="side-nav">
           {nav.map(({ label, icon: Icon, href, key }) => <a className={activeSection === key ? "active" : ""} href={href} key={key}><Icon size={17} />{label}</a>)}
         </nav>
+        <ServiceMenu />
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-icon"><CircleHelp size={16} /></span><b>Need a hand?</b><p>Explore how MYRAVEN connects payment methods.</p><a href="#how">Explore platform <ArrowUpRight size={13} /></a></div>
           <a className="profile-row" href="/settings"><span className="profile-avatar">M</span><span><b>MYRAVEN account</b><small>Account settings</small></span><ChevronDown size={15} /></a>
