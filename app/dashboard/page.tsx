@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AuthActions from "@/components/auth-actions";
+import ServiceMenu from "@/components/service-menu";
 import fundingCountriesData from "../../src/data/funding-countries.json";
 import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone,
@@ -418,6 +419,7 @@ export default function Home() {
         <div className="nav-caption">PLATFORM</div>
         <nav className="side-nav">
           {nav.map(({ label, icon: Icon }, index) => <a className={index === 0 ? "active" : ""} href={index === 1 ? "#payment" : index === 2 ? "#wallets" : index === 3 ? "#activity" : "#ussd"} key={label}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
+          <ServiceMenu />
         </nav>
         <div className="nav-caption tools-caption">TOOLS</div>
         <nav className="side-nav">
