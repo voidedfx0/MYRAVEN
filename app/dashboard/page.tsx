@@ -782,7 +782,7 @@ export default function Home() {
       <section className="main-area">
         <header className="top-header">
           <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen}><Menu size={19} /></button>
-          <div className="breadcrumb"><button className="icon-button" type="button" aria-label="Go back" title="Go back" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign("/dashboard"); }}><ArrowLeft size={16} /></button>Workspace <span>/</span> <b>{activeSection === "ussd" ? "USSD preview" : activeSection[0].toUpperCase()+activeSection.slice(1)}</b></div>
+          <div className="breadcrumb"><button className="icon-button" type="button" aria-label="Go back" title="Go back" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign("/dashboard"); }}><ArrowLeft size={16} /></button><b>{activeSection === "ussd" ? "USSD preview" : activeSection[0].toUpperCase()+activeSection.slice(1)}</b></div>
           <div className="header-actions"><span className="environment-pill"><i /> DEVNET TEST</span><AuthActions variant="workspace" /><a className="icon-button" href="/notifications" aria-label="Notifications" title="Notifications"><Bell size={17} /></a><span className="header-avatar">M</span></div>
         </header>
 
