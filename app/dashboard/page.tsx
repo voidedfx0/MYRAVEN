@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import AuthActions from "@/components/auth-actions";
+import ServiceHub from "@/components/service-hub";
 import fundingCountriesData from "../../src/data/funding-countries.json";
 import {
   Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone,
@@ -266,7 +267,7 @@ export default function Home() {
 
   useEffect(() => {
     const section = new URLSearchParams(window.location.search).get("section") || "overview";
-    setActiveSection(["overview","payments","wallets","funding","ussd"].includes(section) ? section : "overview");
+    setActiveSection(["overview","payments","wallets","funding","services","ussd"].includes(section) ? section : "overview");
   }, []);
 
   useEffect(() => {
@@ -714,6 +715,7 @@ export default function Home() {
     { label: "Payments", icon: ArrowLeftRight, href: "/dashboard?section=payments", key: "payments" },
     { label: "Wallets", icon: Wallet, href: "/dashboard?section=wallets", key: "wallets" },
     { label: "Funding", icon: WalletCards, href: "/dashboard?section=funding", key: "funding" },
+    { label: "Services", icon: CreditCard, href: "/dashboard?section=services", key: "services" },
     { label: "Activity", icon: Activity, href: "/dashboard/activity", key: "activity" },
     { label: "Notifications", icon: Bell, href: "/notifications", key: "notifications" },
     { label: "Account details", icon: Wallet, href: "/dashboard/account-details", key: "account" },
@@ -788,9 +790,10 @@ export default function Home() {
 
         <div className="content-wrap">
           <section className="welcome-row">
-            <div><div className="eyebrow"><Sparkles size={13} /> MYRAVEN WORKSPACE</div><h1>{activeSection === "overview" ? (displayName ? "Good to see you, " + displayName + "." : "Good to see you.") : activeSection === "ussd" ? "USSD preview" : activeSection[0].toUpperCase()+activeSection.slice(1)}</h1><p>{activeSection === "overview" ? "Your balances, payments and latest activity at a glance." : activeSection === "payments" ? "Send funds to MYRAVEN accounts or choose a local bank destination." : activeSection === "wallets" ? "Manage your MYRAVEN wallet and connected external wallets." : activeSection === "funding" ? "Add funds through Flutterwave and track SOL settlement." : "Explore the USSD flow preview. No telecom or bank action is performed."}</p></div>
+            <div><div className="eyebrow"><Sparkles size={13} /> MYRAVEN WORKSPACE</div><h1>{activeSection === "overview" ? (displayName ? "Good to see you, " + displayName + "." : "Good to see you.") : activeSection === "ussd" ? "USSD preview" : activeSection[0].toUpperCase()+activeSection.slice(1)}</h1><p>{activeSection === "overview" ? "Your balances, payments and latest activity at a glance." : activeSection === "payments" ? "Send funds to MYRAVEN accounts or choose a local bank destination." : activeSection === "wallets" ? "Manage your MYRAVEN wallet and connected external wallets." : activeSection === "funding" ? "Add funds through Flutterwave and track SOL settlement." : activeSection === "services" ? "Explore bill payments, mobile top-ups, gaming and SOL savings." : "Explore the USSD flow preview. No telecom or bank action is performed."}</p></div>
             <div className="welcome-date"><span>NETWORK</span><b><i /> Solana Devnet · Test</b></div>
           </section>
+          {activeSection === "services" ? <ServiceHub /> : null}
           {activeSection === "overview" ? <section className="metrics-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
             <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available SOL balance</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 8 }) + " SOL"}</strong><small>{balanceError ? "Live wallet balance unavailable" : "Confirmed SOL available to send · pending funds excluded"}</small><div className="metric-line purple-line" /></article>
             <article className="metric-card"><div className="metric-top"><span>Local currency value</span><WalletCards size={17} /></div><strong>{availableSol !== null && solPriceLocal !== null ? money(availableSol * solPriceLocal, preferredCurrency) : "— " + preferredCurrency}</strong><small>{solPriceLocal !== null ? "Estimated value of your available SOL balance" : "Live local-currency estimate loading"}</small><div className="metric-line cyan-line" /></article>
