@@ -143,20 +143,34 @@ function formatAmount(value: number | string, currency: string) {
   return amount.toLocaleString("en-US", { maximumFractionDigits: 8 }) + " " + currency;
 }
 
-export async function GET() {
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Sign in to view activity." }, { status: 401 });
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const cronSecret = process.env.CRON_SECRET;
+  const cronAuthorized = Boolean(cronSecret && request.headers.get("authorization") === "Bearer " + cronSecret);
+  let userId = "";
+  let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createSupabaseAdmin>;
+  if (cronAuthorized && /^[0-9a-f-]{36}$/i.test(String(url.searchParams.get("userId") ?? ""))) {
+    userId = String(url.searchParams.get("userId"));
+    const serviceUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceUrl || !serviceKey) return NextResponse.json({ error: "Activity reconciliation is not configured." }, { status: 503 });
+    supabase = createSupabaseAdmin(serviceUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  } else {
+    supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Sign in to view activity." }, { status: 401 });
+    userId = user.id;
+  }
 
   const [initialTransactions, depositsResult] = await Promise.all([
     supabase.from("ledger_transactions")
       .select("id,source_type,source_reference,status,description,created_at")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(10),
     supabase.from("funding_deposits")
       .select("id,input_currency,input_amount,target_asset,credited_output_amount,status,created_at")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(10),
   ]);
@@ -168,11 +182,11 @@ export async function GET() {
   const pending = (initialTransactions.data ?? []).filter((item) =>
     item.source_type === "transfer" && item.status === "pending"
   );
-  await reconcilePendingTransfers(user.id, pending);
+  await reconcilePendingTransfers(userId, pending);
 
   const transactionsResult = await supabase.from("ledger_transactions")
     .select("id,source_type,source_reference,status,description,created_at")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(10);
 
