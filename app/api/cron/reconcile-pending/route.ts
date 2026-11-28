@@ -3,6 +3,7 @@ import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -19,12 +20,12 @@ export async function GET(request: Request) {
       .select("id,user_id,metadata,target_asset,status")
       .eq("status", "converting")
       .order("updated_at", { ascending: true })
-      .limit(20),
+      .limit(5),
     admin.from("ledger_transactions")
       .select("user_id")
       .eq("source_type", "transfer")
       .eq("status", "pending")
-      .limit(100),
+      .limit(20),
   ]);
   if (depositsError || transfersError) return NextResponse.json({ error: "Could not load pending MYRAVEN transactions." }, { status: 503 });
 
