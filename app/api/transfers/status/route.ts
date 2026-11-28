@@ -10,6 +10,32 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
 }
 
+function findSignature(value: unknown, depth = 0): string | null {
+  if (depth > 8 || value === null || value === undefined) return null;
+  if (Array.isArray(value)) { for (const item of value) { const found = findSignature(item, depth + 1); if (found) return found; } return null; }
+  if (typeof value !== "object") return null;
+  const obj = value as Record<string, unknown>;
+  for (const key of ["signature", "transaction_signature", "transactionSignature", "transaction_hash", "transactionHash"]) {
+    const candidate = obj[key];
+    if (typeof candidate === "string" && /^[1-9A-HJ-NP-Za-km-z]{80,100}$/.test(candidate)) return candidate;
+  }
+  for (const child of Object.values(obj)) { const found = findSignature(child, depth + 1); if (found) return found; }
+  return null;
+}
+
+async function confirmedOnSolana(signature: string): Promise<boolean> {
+  const response = await fetch(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "myraven-transfer-status", method: "getSignatureStatuses", params: [[signature], { searchTransactionHistory: true }] }),
+    cache: "no-store", signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error) throw new Error("Solana Devnet confirmation could not be checked.");
+  const chainStatus = payload?.result?.value?.[0];
+  if (chainStatus?.err) return false;
+  return ["confirmed", "finalized"].includes(String(chainStatus?.confirmationStatus));
+}
+
 export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -42,7 +68,12 @@ export async function GET(request: Request) {
     const root = record(result);
     const data = record(root.data);
     const action = record(root.action ?? data.action ?? data ?? root);
-    const status = String(action.status ?? "pending").toLowerCase();
+    let status = String(action.status ?? "pending").toLowerCase();
+    // Privy can lag behind the Solana network; use the transaction signature as an independent confirmation source.
+    if (!["succeeded", "success", "confirmed", "completed", "complete", "failed", "rejected", "cancelled", "canceled", "reverted"].includes(status)) {
+      const signature = findSignature(action);
+      if (signature && await confirmedOnSolana(signature)) status = "confirmed";
+    }
     const succeeded = ["succeeded", "success", "confirmed", "completed", "complete"].includes(status);
     const failed = ["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status);
     if (succeeded || failed) {
