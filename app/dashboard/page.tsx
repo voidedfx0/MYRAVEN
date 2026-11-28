@@ -653,21 +653,21 @@ export default function Home() {
       setApprovalOpen(false);
       setTransferRequestId("");
       let finalStatus = String(data.status || "pending").toLowerCase();
-      for (let attempt = 0; attempt < 8 && !["succeeded", "failed", "cancelled", "reverted"].includes(finalStatus); attempt += 1) {
+      for (let attempt = 0; attempt < 8 && !["succeeded", "success", "confirmed", "completed", "complete", "failed", "rejected", "cancelled", "canceled", "reverted"].includes(finalStatus); attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
         const statusResponse = await fetch("/api/transfers/status?actionId=" + encodeURIComponent(String(data.actionId)), { cache: "no-store" });
         const statusData = await statusResponse.json();
         if (!statusResponse.ok) continue;
         finalStatus = String(statusData.status || "pending").toLowerCase();
       }
-      if (finalStatus === "succeeded") {
+      if (["succeeded", "success", "confirmed", "completed", "complete"].includes(finalStatus)) {
         setTransferMessage("Transfer confirmed on Solana Devnet. Action " + String(data.actionId) + ".");
         setToast({ title: "Transfer successful", message: "Solana Devnet confirmed your payment.", kind: "success" });
         setActivities((current) => current.map((item) => item.id === String(data.actionId) ? { ...item, status: "Sent", category: "Sent" } : item));
         const balanceResponse = await fetch("/api/account/wallet/balance", { cache: "no-store" });
         const balanceData = await balanceResponse.json();
         if (balanceResponse.ok && Number.isFinite(Number(balanceData.availableSol))) setAvailableSol(Number(balanceData.availableSol));
-      } else if (["failed", "cancelled", "reverted"].includes(finalStatus)) {
+      } else if (["failed", "rejected", "cancelled", "canceled", "reverted"].includes(finalStatus)) {
         setTransferMessage("Privy reports the transfer " + finalStatus + ". Check the action details before retrying.");
         setActivities((current) => current.map((item) => item.id === String(data.actionId) ? { ...item, status: "Failed" } : item));
       } else {
