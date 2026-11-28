@@ -59,7 +59,7 @@ async function reconcilePendingTransfers(admin: unknown, currentUserId: string) 
       const action = record(root.action ?? data.action ?? data ?? root);
       const status = String(action.status ?? "pending").toLowerCase();
 
-      if (status === "succeeded") {
+      if (["succeeded", "success", "confirmed", "completed", "complete"].includes(status)) {
         await adminDb.from("ledger_transactions").update({ status: "posted" })
           .eq("source_type", "transfer").eq("source_reference", actionId);
         for (const row of pairRows) {
@@ -78,7 +78,7 @@ async function reconcilePendingTransfers(admin: unknown, currentUserId: string) 
           });
           if (insertError) console.error("[MYRAVEN notifications] Could not create transfer alert", insertError.message);
         }
-      } else if (["failed", "rejected", "cancelled", "reverted"].includes(status)) {
+      } else if (["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status)) {
         await adminDb.from("ledger_transactions").update({ status: "failed" })
           .eq("source_type", "transfer").eq("source_reference", actionId);
       }
