@@ -154,6 +154,7 @@ function findSignature(value: unknown, depth = 0): string | null {
     for (const item of value) { const found = findSignature(item, depth + 1); if (found) return found; }
     return null;
   }
+  if (typeof value === "string") return /^[1-9A-HJ-NP-Za-km-z]{80,100}$/.test(value) ? value : null;
   if (typeof value !== "object") return null;
   const obj = value as RecordValue;
   for (const key of ["signature", "transaction_signature", "transactionSignature", "transaction_hash", "transactionHash"]) {
