@@ -131,6 +131,25 @@ export async function POST(request: Request) {
     if (senderLedgerError || receiverLedgerError) {
       return NextResponse.json({ error: "Transfer was submitted, but activity records could not be saved. Keep this reference: " + String(action.id) }, { status: 503 });
     }
+    const actionStatus = String(action.status ?? "pending").toLowerCase();
+    if (["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
+      for (const notice of [
+        { userId: user.id, title: "SOL sent successfully", body: senderDescription + ". Your SOL has left your wallet." , type: "sent" },
+        { userId: String(recipientProfile.id), title: "You received SOL 🎉", body: receiverDescription + ". It has landed in your MYRAVEN wallet.", type: "received" },
+      ]) {
+        const { data: existingNotice } = await admin.from("notifications").select("id")
+          .eq("user_id", notice.userId).contains("data", { action_id: String(action.id) }).limit(1);
+        if (!existingNotice?.length) {
+          await admin.from("notifications").insert({
+            user_id: notice.userId,
+            category: "payment",
+            title: notice.title,
+            body: notice.body,
+            data: { action_id: String(action.id), type: notice.type, asset: "SOL", network: "solana-devnet" },
+          });
+        }
+      }
+    }
     return NextResponse.json({
       actionId: action.id,
       status: action.status,
