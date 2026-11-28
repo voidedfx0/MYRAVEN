@@ -34,6 +34,35 @@ async function getBalance(address: string) {
   return lamports;
 }
 
+
+async function confirmedSignature(signature: string) {
+  const statuses = await rpc("getSignatureStatuses", [[signature], { searchTransactionHistory: true }]);
+  const status = statuses?.value?.[0];
+  return !status?.err && ["confirmed", "finalized"].includes(String(status?.confirmationStatus));
+}
+
+async function findTreasuryTransferSignature(source: string, destination: string, lamports: number): Promise<string | null> {
+  const entries = await rpc("getSignaturesForAddress", [destination, { limit: 100, commitment: "confirmed" }]);
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry?.signature || entry.err || !["confirmed", "finalized"].includes(String(entry.confirmationStatus))) continue;
+    const tx = await rpc("getTransaction", [entry.signature, { commitment: "confirmed", encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }]);
+    if (!tx || tx.meta?.err) continue;
+    const instructions = [
+      ...(tx.transaction?.message?.instructions ?? []),
+      ...((tx.meta?.innerInstructions ?? []).flatMap((group: RecordValue) => group.instructions ?? [])),
+    ];
+    const matches = instructions.some((instruction: RecordValue) => {
+      const parsed = record(instruction.parsed);
+      const info = record(parsed.info);
+      return instruction.program === "system" && parsed.type === "transfer" &&
+        info.source === source && info.destination === destination &&
+        Number(info.lamports) === lamports;
+    });
+    if (matches) return String(entry.signature);
+  }
+  return null;
+}
+
 async function getPriceAndFx(currency: string) {
   const [priceResponse, fxResponse] = await Promise.all([
     fetch("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd", { cache: "no-store" }),
@@ -311,28 +340,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "recovery_pending", error: "The payment was verified, but the treasury transfer failed. Funds were not marked as available." }, { status: 409 });
     }
 
-    if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
-      // Privy can keep an action in "pending" after the Solana transfer has landed.
-      // Prefer an actual confirmed chain signature; if the action payload omits it,
-      // verify the receiving wallet's balance increase against the pre-transfer snapshot.
-      const pendingSignature = findSignature(action);
-      if (pendingSignature) {
-        const statuses = await rpc("getSignatureStatuses", [[pendingSignature], { searchTransactionHistory: true }]);
-        const chainStatus = statuses?.value?.[0];
-        if (!chainStatus?.err && ["confirmed", "finalized"].includes(String(chainStatus?.confirmationStatus))) {
-          actionStatus = "confirmed";
-        }
+    let verifiedSignature: string | null = null;
+    if (!["failed", "rejected", "cancelled", "canceled", "reverted"].includes(actionStatus)) {
+      const candidateSignature = findSignature(action);
+      if (candidateSignature && await confirmedSignature(candidateSignature)) verifiedSignature = candidateSignature;
+      // Privy action payloads sometimes omit the Solana signature. Search the receiving
+      // wallet's confirmed history and require the exact treasury -> customer transfer
+      // and exact lamport amount before settling the old funding record.
+      if (!verifiedSignature) {
+        verifiedSignature = await findTreasuryTransferSignature(
+          treasuryAddress, String(customerWallet.wallet_address), lamports
+        );
       }
-      if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
-        const liveDestinationBalance = await getBalance(String(customerWallet.wallet_address));
-        const priorDestinationBalance = Number(destinationBalanceBeforeLamports);
-        if (Number.isSafeInteger(priorDestinationBalance) && liveDestinationBalance >= priorDestinationBalance + lamports) {
-          actionStatus = "confirmed";
-        }
-      }
+      if (verifiedSignature) actionStatus = "confirmed";
     }
 
-    if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
+    if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus) || !verifiedSignature) {
       const pending = {
         ...prior,
         mode: "devnet_treasury",
@@ -356,14 +379,9 @@ export async function POST(request: Request) {
     }
 
     settlementStage = "solana_confirmation";
-    const signature = findSignature(action);
-    if (signature) {
-      const statuses = await rpc("getSignatureStatuses", [[signature], { searchTransactionHistory: true }]);
-      const signatureStatus = statuses?.value?.[0];
-      if (signatureStatus?.err) throw new Error("The treasury transfer failed on Solana.");
-      if (!signatureStatus || !["confirmed", "finalized"].includes(String(signatureStatus.confirmationStatus))) {
-        return NextResponse.json({ status: "settlement_pending", actionId, solAmount, message: "Privy completed the action; waiting for Solana confirmation." }, { status: 202 });
-      }
+    const signature = verifiedSignature;
+    if (!signature || !(await confirmedSignature(signature))) {
+      return NextResponse.json({ status: "settlement_pending", actionId, solAmount, message: "Waiting for the exact treasury transfer to appear as confirmed on Solana." }, { status: 202 });
     }
 
     const destinationBalance = await getBalance(String(customerWallet.wallet_address));
