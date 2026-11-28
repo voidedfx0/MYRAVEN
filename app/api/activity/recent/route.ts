@@ -23,6 +23,41 @@ function findSignature(value: unknown, depth = 0): string | null {
   return null;
 }
 
+
+async function rpc(method: string, params: unknown[]) {
+  const response = await fetch(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "myraven-transfer-reconcile", method, params }),
+    cache: "no-store", signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.error) throw new Error("Solana Devnet RPC request failed.");
+  return payload?.result;
+}
+
+async function findConfirmedOutgoingSignature(address: string, lamports: number, createdAt: string): Promise<string | null> {
+  const entries = await rpc("getSignaturesForAddress", [address, { limit: 100, commitment: "confirmed" }]);
+  const created = new Date(createdAt).getTime();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry?.signature || entry.err || !["confirmed", "finalized"].includes(String(entry.confirmationStatus))) continue;
+    if (Number.isFinite(created) && entry.blockTime && Math.abs(Number(entry.blockTime) * 1000 - created) > 15 * 60 * 1000) continue;
+    const tx = await rpc("getTransaction", [entry.signature, { commitment: "confirmed", encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }]);
+    if (!tx || tx.meta?.err) continue;
+    const instructions = [
+      ...(tx.transaction?.message?.instructions ?? []),
+      ...((tx.meta?.innerInstructions ?? []).flatMap((group: Record<string, unknown>) => Array.isArray(group.instructions) ? group.instructions : [])),
+    ];
+    const matches = instructions.some((instruction: Record<string, unknown>) => {
+      const parsed = record(instruction.parsed);
+      const info = record(parsed.info);
+      return instruction.program === "system" && parsed.type === "transfer" &&
+        info.source === address && Number(info.lamports) === lamports;
+    });
+    if (matches) return String(entry.signature);
+  }
+  return null;
+}
+
 async function signatureConfirmed(signature: string): Promise<boolean> {
   const response = await fetch(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", {
     method: "POST",
@@ -37,7 +72,7 @@ async function signatureConfirmed(signature: string): Promise<boolean> {
   return !status?.err && ["confirmed", "finalized"].includes(String(status?.confirmationStatus));
 }
 
-async function reconcilePendingTransfers(userId: string, rows: Array<{ id: string; source_reference: string; status: string; description: string | null }>) {
+async function reconcilePendingTransfers(userId: string, rows: Array<{ id: string; source_reference: string; status: string; description: string | null; created_at: string }>) {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
   const appSecret = process.env.PRIVY_APP_SECRET;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -45,7 +80,7 @@ async function reconcilePendingTransfers(userId: string, rows: Array<{ id: strin
   if (!appId || !appSecret || !url || !serviceKey || !rows.length) return;
   const admin = createSupabaseAdmin(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: wallet } = await admin.from("user_solana_wallets")
-    .select("provider_wallet_reference,status,network,custody_provider")
+    .select("provider_wallet_reference,wallet_address,status,network,custody_provider")
     .eq("user_id", userId).maybeSingle();
   if (!wallet?.provider_wallet_reference || wallet.status !== "provisioned" ||
       wallet.network !== "solana-devnet" || wallet.custody_provider !== "privy") return;
@@ -60,9 +95,20 @@ async function reconcilePendingTransfers(userId: string, rows: Array<{ id: strin
       const data = record(root.data);
       const action = record(root.action ?? data.action ?? data ?? root);
       let status = String(action.status ?? "pending").toLowerCase();
-      if (!["succeeded", "success", "confirmed", "completed", "complete", "failed", "rejected", "cancelled", "canceled", "reverted"].includes(status)) {
+      const finalFailure = ["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status);
+      if (!finalFailure) {
         const signature = findSignature(action);
-        if (signature && await signatureConfirmed(signature)) status = "confirmed";
+        let confirmed = Boolean(signature && await signatureConfirmed(signature));
+        // Fallback to the sender wallet's own confirmed history. Require the exact
+        // SOL amount and a transaction within 15 minutes of this ledger entry.
+        if (!confirmed) {
+          const amount = String(row.description ?? "").match(/^Sent\\s+([0-9]+(?:\\.[0-9]+)?)\\s+SOL/i);
+          const lamports = amount ? Math.round(Number(amount[1]) * 1_000_000_000) : 0;
+          if (lamports > 0 && wallet.wallet_address) {
+            confirmed = Boolean(await findConfirmedOutgoingSignature(String(wallet.wallet_address), lamports, row.created_at));
+          }
+        }
+        if (confirmed) status = "confirmed";
       }
       const succeeded = ["succeeded", "success", "confirmed", "completed", "complete"].includes(status);
       const failed = ["failed", "rejected", "cancelled", "canceled", "reverted"].includes(status);
