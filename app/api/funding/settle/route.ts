@@ -210,7 +210,7 @@ export async function POST(request: Request) {
     const auth = await createClient();
     const { data: { user }, error: authError } = await auth.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Sign in to settle this funding request." }, { status: 401 });
-    userId = userId;
+    userId = user.id;
   }
   const depositId = String(body.deposit_id ?? "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(depositId)) return NextResponse.json({ error: "Invalid funding reference." }, { status: 400 });
