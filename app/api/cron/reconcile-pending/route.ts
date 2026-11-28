@@ -74,3 +74,7 @@ export async function GET(request: Request) {
     checkedAt: new Date().toISOString(),
   });
 }
+
+export async function POST(request: Request) {
+  return GET(request);
+}
