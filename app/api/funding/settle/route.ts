@@ -310,7 +310,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "recovery_pending", error: "The payment was verified, but the treasury transfer failed. Funds were not marked as available." }, { status: 409 });
     }
 
-    if (!["succeeded", "success", "confirmed"].includes(actionStatus)) {
+    if (!["succeeded", "success", "confirmed", "completed", "complete"].includes(actionStatus)) {
       const pending = {
         ...prior,
         mode: "devnet_treasury",
@@ -377,6 +377,20 @@ export async function POST(request: Request) {
       metadata: { ...record(deposit.metadata), treasury_settlement: completed, settlement_diagnostics: null },
     }).eq("id", deposit.id).eq("user_id", user.id).eq("status", "converting");
     if (completeError) throw new Error("On-chain transfer confirmed but the funding record could not be finalized. Refresh activity to reconcile.");
+    const { data: fundingNotice } = await admin.from("notifications").select("id")
+      .eq("user_id", user.id).contains("data", { deposit_id: deposit.id }).limit(1);
+    if (!fundingNotice?.length) {
+      const { error: notificationError } = await admin.from("notifications").insert({
+        user_id: user.id,
+        category: "payment",
+        title: "SOL funding completed",
+        body: "Your " + String(deposit.metadata?.verified_currency ?? deposit.input_currency) + " " +
+          String(fiatAmount) + " payment has been converted to " + solAmount.toFixed(8) +
+          " SOL and confirmed on Solana Devnet. Your wallet is funded.",
+        data: { deposit_id: deposit.id, action_id: actionId, type: "funding_completed", asset: "SOL", network: "solana-devnet", signature },
+      });
+      if (notificationError) console.error("[MYRAVEN notifications] Funding alert could not be created", notificationError.message);
+    }
     return NextResponse.json({ status: "credited", solAmount, signature, destinationBalanceSol: destinationBalance / 1_000_000_000 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Treasury settlement failed.";
