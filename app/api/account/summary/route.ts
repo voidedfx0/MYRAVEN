@@ -41,7 +41,7 @@ export async function GET() {
     return NextResponse.json({ error: "Sign in to view your MYRAVEN account." }, { status: 401 });
   }
 
-  const [profileResult, accountsResult, transactionsResult, depositsResult, walletResult, paymentIntentsResult] = await Promise.all([
+  const [profileResult, accountsResult, transactionsResult, depositsResult, walletResult, paymentIntentsResult, devnetProofsResult] = await Promise.all([
     supabase.from("profiles")
       .select("myraven_id,display_name,country_code,preferred_language,account_type,created_at")
       .eq("id", user.id)
@@ -73,9 +73,14 @@ export async function GET() {
       .or(`sender_user_id.eq.${user.id},recipient_user_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(250),
+    supabase.from("solana_devnet_proofs")
+      .select("id,signature,wallet_address,amount_lamports,fee_lamports,slot,block_time,status,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(100),
   ]);
 
-  const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error || paymentIntentsResult.error;
+  const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error || paymentIntentsResult.error || devnetProofsResult.error;
   if (queryError) {
     return NextResponse.json({ error: "Account data is temporarily unavailable." }, { status: 503 });
   }
@@ -83,6 +88,7 @@ export async function GET() {
   const transactions = transactionsResult.data ?? [];
   const deposits = depositsResult.data ?? [];
   const paymentIntents = paymentIntentsResult.data ?? [];
+  const devnetProofs = devnetProofsResult.data ?? [];
   const paymentIntentIds = paymentIntents.map((intent) => intent.id);
   const [eventsResult, attemptsResult] = paymentIntentIds.length ? await Promise.all([
     supabase.from("payment_events")
@@ -186,6 +192,28 @@ export async function GET() {
       created_at: transaction.created_at,
       reference,
       counterparty: description.match(/\b(?:to|from)\s+(.+?)(?:\s+(?:via|using|ref)\b|$)/i)?.[1] || "Details in reference",
+    });
+  }
+
+  for (const proof of devnetProofs) {
+    const solAmount = Number(proof.amount_lamports) / 1_000_000_000;
+    activity.push({
+      id: `devnet-proof-${proof.id}`,
+      category: "proof",
+      title: "Wallet test",
+      detail: `Verified Solana Devnet self-transfer · ${proof.wallet_address.slice(0, 6)}…${proof.wallet_address.slice(-5)}`,
+      amount: `${solAmount.toFixed(6)} SOL · test`,
+      status: "Confirmed · Devnet",
+      created_at: proof.block_time || proof.created_at,
+      reference: `SOL-${String(proof.slot)}`,
+      counterparty: "Your Phantom wallet",
+      fee: `${(Number(proof.fee_lamports) / 1_000_000_000).toFixed(8)} SOL network fee`,
+      signature: proof.signature,
+      events: [{
+        stage: "On-chain confirmation",
+        description: "Transaction signature independently verified against Solana Devnet and saved to this account.",
+        created_at: proof.block_time || proof.created_at,
+      }],
     });
   }
 
