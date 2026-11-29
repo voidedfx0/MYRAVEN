@@ -77,6 +77,24 @@ export default function Home() {
       <div className="product-grid">{products.map(p => { const I = p.icon; return <article className="product-card" key={p.n}><div className="product-top"><span>{p.n} / {p.tag}</span><I size={19}/></div><div className="product-art"><div/><b>{p.n === "02" ? "◎" : ""}</b></div><h3>{p.title}</h3><p>{p.copy}</p><Link href="/account">Explore account experience <ArrowUpRight size={14}/></Link></article>; })}</div>
     </section>
 
+    <section className="capabilities-section" id="new-features">
+      <div className="section-heading"><div><label>WHAT'S NEXT IN MYRAVEN <span>NEW / 02</span></label><h2>More ways to<br/><em>move and explore.</em></h2></div><p>New experiences are being added to the MYRAVEN roadmap, extending beyond payments into currency conversion and digital-asset discovery.</p></div>
+      <div className="capability-grid">
+        <article className="capability-card">
+          <span><ArrowLeftRight size={18}/></span><h3>SOL to your preferred currency</h3>
+          <p>Plan to convert SOL into major currencies including NGN, USD, EUR, GBP, GHS, KES, CHF, CAD, AUD and ZAR. View the intended conversion flow and hold value in your preferred currency.</p>
+          <small className="feature-status">COMING SOON</small>
+          <Link href="/account#swap">Explore Swap <ArrowUpRight size={14}/></Link>
+        </article>
+        <article className="capability-card">
+          <span><Activity size={18}/></span><h3>Meme coin markets</h3>
+          <p>A planned discovery space for supported networks, watchlists and risk signals such as liquidity, holder concentration and suspicious contract activity. Trading is not enabled.</p>
+          <small className="feature-status">COMING SOON</small>
+          <Link href="/account#markets">Explore Markets <ArrowUpRight size={14}/></Link>
+        </article>
+      </div>
+    </section>
+
     <section className="journey-section" id="journey">
       <div><label>THE PAYMENT JOURNEY <span>02 / 05</span></label><h2>From first tap<br/>to <em>final destination.</em></h2><p>Keep each decision visible. MYRAVEN is designed to show the recipient, quote, fees and payment progress before and after you authorise a transfer.</p><Link className="text-link" href="/account">Explore the account experience <ArrowUpRight size={15}/></Link></div>
       <div className="journey-steps">{steps.map(([n, title, copy], i) => { const Icon = [Wallet, ArrowLeftRight, Fingerprint, ShieldCheck, Activity][i]; return <div className="journey-step" key={n}><span>{n}</span><div><b>{title}</b><p>{copy}</p></div><Icon size={18}/></div>; })}</div>
