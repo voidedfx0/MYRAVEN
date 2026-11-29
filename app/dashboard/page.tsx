@@ -21,6 +21,7 @@ type ActivityCategory = "sent" | "received" | "fund" | "pending";
 type DemoActivity = { id: string; category: ActivityCategory; title: string; detail: string; amount: string; status: string; time: string; created_at: string; reference: string; counterparty: string; fee?: string; signature?: string; events?: Array<{ stage: string; description: string; created_at: string }>; progress?: Array<{ stage: string; state: string }> };
 type RecipientBank = { id?: number; code: string; name: string };
 type RecipientProfile = { myravenId: string; displayName: string | null; countryCode: string | null };
+type BankResearch = { status: string; sources: Array<{ title: string; url: string; description: string }>; note: string; researchedAt?: string };
 
 declare global {
   interface Window {
@@ -177,6 +178,7 @@ export default function Home() {
   const [recipientBankOptions, setRecipientBankOptions] = useState<RecipientBank[]>([]);
   const [bankDirectoryLoading, setBankDirectoryLoading] = useState(false);
   const [recipientBankName, setRecipientBankName] = useState("");
+  const [bankResearch, setBankResearch] = useState<BankResearch | null>(null);
   const [recipientProfile, setRecipientProfile] = useState<RecipientProfile | null>(null);
   const [recipientLookupStatus, setRecipientLookupStatus] = useState("");
   const [recipientLookupLoading, setRecipientLookupLoading] = useState(false);
@@ -376,6 +378,7 @@ export default function Home() {
       if (!recipientBankAccount.trim()) { setRecipientLookupStatus("Enter the recipient's bank account number."); return; }
       setRecipientLookupLoading(true);
       setRecipientBankName("");
+      setBankResearch(null);
       try {
         const response = await fetch("/api/recipients/bank-lookup", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -385,6 +388,27 @@ export default function Home() {
         if (!response.ok) throw new Error(data.error ?? "Bank account verification failed.");
         setRecipientBankName(data.accountName);
         setRecipientLookupStatus(data.note ?? "Recipient account name matched by the provider test environment.");
+        const selectedBankName = recipientBankOptions.find((bank) => bank.code === recipientBank)?.name ?? "";
+        try {
+          const researchResponse = await fetch("/api/firecrawl/payment-context", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ countryCode: recipientCountry, bankName: selectedBankName }),
+          });
+          const researchData = await researchResponse.json();
+          if (researchResponse.ok) {
+            setBankResearch({
+              status: String(researchData.status ?? "unavailable"),
+              sources: Array.isArray(researchData.sources) ? researchData.sources : [],
+              note: String(researchData.note ?? "No additional provider research is available."),
+              researchedAt: researchData.researchedAt,
+            });
+          } else {
+            setBankResearch({ status: "unavailable", sources: [], note: "Firecrawl research could not be completed. The account-name result above remains a separate Flutterwave test-provider result." });
+          }
+        } catch {
+          setBankResearch({ status: "unavailable", sources: [], note: "Firecrawl research is temporarily unavailable. The account-name result above remains a separate Flutterwave test-provider result." });
+        }
       } catch (error) {
         setRecipientLookupStatus(error instanceof Error ? error.message : "Bank account verification failed.");
       } finally { setRecipientLookupLoading(false); }
@@ -580,7 +604,7 @@ export default function Home() {
                 <p className="sol-local-equivalent">{solLocalRate && Number.isFinite(Number(amount)) ? "≈ " + new Intl.NumberFormat("en-NG", { style: "currency", currency: localCurrency, maximumFractionDigits: 2 }).format(Number(amount) * solLocalRate) + " " + localCurrency : "Local-currency estimate loads when the live SOL rate is available."}{solRateUpdatedAt ? " · Rate updated " + new Date(solRateUpdatedAt).toLocaleTimeString() : ""}</p>
                 <div className="transfer-connector"><span><ArrowDownLeft size={15} /></span><i /></div>
                 <label className="field-label">RECIPIENT GETS</label>
-                <select className="recipient-method-select" value={recipientType} onChange={(event) => { setRecipientType(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); setRecipientReference(""); setRecipientBank(""); setRecipientBankAccount(""); setRecipientBankName(""); setRecipientLookupStatus(""); setDestination(event.target.value === "local-bank" ? "bank" : "solana"); if (event.target.value === "local-bank") setDestinationCurrency(({ NG: "NGN", GH: "GHS", KE: "KES", US: "USD" } as Record<string, string>)[recipientCountry] || "NGN"); }} aria-label="Recipient destination">
+                <select className="recipient-method-select" value={recipientType} onChange={(event) => { setRecipientType(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); setRecipientReference(""); setRecipientBank(""); setRecipientBankAccount(""); setRecipientBankName(""); setBankResearch(null); setRecipientLookupStatus(""); setDestination(event.target.value === "local-bank" ? "bank" : "solana"); if (event.target.value === "local-bank") setDestinationCurrency(({ NG: "NGN", GH: "GHS", KE: "KES", US: "USD" } as Record<string, string>)[recipientCountry] || "NGN"); }} aria-label="Recipient destination">
                   <option value="solana">SOL address</option>
                   <option value="myraven">MYRAVEN ID</option>
                   <option value="account">MYRAVEN account number</option>
@@ -589,16 +613,16 @@ export default function Home() {
                 <label className="field-label preference-label">RECIPIENT IDENTIFIER</label>
                 {recipientType === "local-bank" ? <div className="local-bank-fields">
                   <label className="field-label">RECIPIENT COUNTRY</label>
-                  <select value={recipientCountry} onChange={(event) => { const code = event.target.value; setRecipientCountry(code); setRecipientBank(""); setRecipientBankName(""); setRecipientLookupStatus(""); setDestinationCurrency(({ NG: "NGN", GH: "GHS", KE: "KES", US: "USD" } as Record<string, string>)[code] || "NGN"); }} aria-label="Recipient country">
+                  <select value={recipientCountry} onChange={(event) => { const code = event.target.value; setRecipientCountry(code); setRecipientBank(""); setRecipientBankName(""); setBankResearch(null); setRecipientLookupStatus(""); setDestinationCurrency(({ NG: "NGN", GH: "GHS", KE: "KES", US: "USD" } as Record<string, string>)[code] || "NGN"); }} aria-label="Recipient country">
                     <option value="NG">Nigeria · NGN</option><option value="GH">Ghana · GHS</option><option value="KE">Kenya · KES</option><option value="US">United States · USD</option>
                   </select>
                   <label className="field-label">BANK</label>
-                  <select value={recipientBank} onChange={(event) => { setRecipientBank(event.target.value); setRecipientBankName(""); setRecipientLookupStatus(""); }} aria-label="Recipient bank" disabled={bankDirectoryLoading || recipientBankOptions.length === 0}>
+                  <select value={recipientBank} onChange={(event) => { setRecipientBank(event.target.value); setRecipientBankName(""); setBankResearch(null); setRecipientLookupStatus(""); }} aria-label="Recipient bank" disabled={bankDirectoryLoading || recipientBankOptions.length === 0}>
                     <option value="">{bankDirectoryLoading ? "Loading banks…" : recipientBankOptions.length ? "Choose a bank" : "No banks returned for this country"}</option>
                     {recipientBankOptions.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
                   </select>
                   <label className="field-label">RECIPIENT ACCOUNT NUMBER</label>
-                  <input value={recipientBankAccount} onChange={(event) => { setRecipientBankAccount(event.target.value); setRecipientBankName(""); setRecipientLookupStatus(""); }} placeholder="Enter recipient account number" aria-label="Recipient bank account number" />
+                  <input value={recipientBankAccount} onChange={(event) => { setRecipientBankAccount(event.target.value); setRecipientBankName(""); setBankResearch(null); setRecipientLookupStatus(""); }} placeholder="Enter recipient account number" aria-label="Recipient bank account number" />
                   <p className="recipient-lookup-status">{bankDirectoryLoading ? "Loading the selected country's supported banks…" : "Bank options come from Flutterwave's test bank directory. Account-name lookup verifies the account only; it does not send money."}</p>
                 </div> : <div className="recipient-lookup-row">
                   <input className="recipient-reference-input" value={recipientReference} onChange={(event) => { setRecipientReference(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); }} placeholder={recipientType === "myraven" ? "MRV-XXXXXXXXXX" : recipientType === "account" ? "MYRAVEN account number" : "Paste Solana address"} aria-label="Recipient identifier" />
@@ -609,6 +633,15 @@ export default function Home() {
                 {recipientBankName ? <div className="recipient-verification-card">
                   <div className="recipient-avatar">{recipientBankName.slice(0, 1).toUpperCase()}</div>
                   <div className="recipient-verification-copy"><b>{recipientBankName}</b><small>{recipientBankOptions.find((bank) => bank.code === recipientBank)?.name || "Selected bank"} · {recipientCountry} · ••••{recipientBankAccount.slice(-4)}</small><em><Check size={11} /> Account name matched · Flutterwave test</em></div>
+                </div> : null}
+                {recipientBankName ? <div style={{ marginTop: 12, padding: 14, border: "1px solid rgba(167,139,250,.2)", borderRadius: 13, background: "linear-gradient(120deg,rgba(139,92,246,.08),rgba(66,217,245,.035))" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <b style={{ display: "flex", alignItems: "center", gap: 7, color: "#ded5ff", fontSize: 10 }}><Sparkles size={13} /> FIRECRAWL · BANK RESEARCH</b>
+                    <small style={{ color: bankResearch?.status === "completed" ? "#8ee6bd" : "#a9a2bd", fontSize: 9 }}>{bankResearch?.status === "completed" ? "SOURCES FOUND" : bankResearch?.status === "not_configured" ? "CONNECT API KEY" : bankResearch?.status === "unavailable" ? "RESEARCH UNAVAILABLE" : "CHECKING…"}</small>
+                  </div>
+                  <p style={{ margin: "9px 0", color: "#a9adbd", fontSize: 10, lineHeight: 1.6 }}>{bankResearch?.note ?? "Looking up public information about the selected bank. Your account number is not sent to Firecrawl."}</p>
+                  {bankResearch?.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 0", borderTop: "1px solid rgba(255,255,255,.06)", color: "#c4b5fd", fontSize: 10, textDecoration: "none" }}>{source.title}<ArrowUpRight size={12} /></a>)}
+                  <small style={{ display: "block", marginTop: 7, color: "#858b9b", fontSize: 9, lineHeight: 1.55 }}>Account ownership was matched separately by Flutterwave's test account-resolution API. Firecrawl researches public bank information; it does not certify the bank or guarantee a payment is safe.</small>
                 </div> : null}
                 {recipientProfile ? <div className="recipient-verification-card">
                   <div className="recipient-avatar">{(recipientProfile.displayName || "M").slice(0, 1).toUpperCase()}</div>
