@@ -31,7 +31,7 @@ Our initial focus is users in Nigeria who may need to manage local and internati
 - **Currency intelligence:** timestamped, expiring quotes designed for connection to live liquidity and FX providers. Current quote output is illustrative.
 - **Payment lifecycle and safety:** explicit authorization, quote expiry, stage-aware recovery, idempotency and audit events in the planned payment flow.
 - **Intelligence Centre:** a dedicated research experience, including Firecrawl-backed public-web research when the server-side API key is configured. Research results are informational; they do not verify bank-account ownership, certify a provider or guarantee payment safety.
-- **Solana direction:** a planned digital-asset settlement foundation, with SOL and supported SPL assets subject to future provider, network and operational readiness.
+- **Solana Devnet proof:** connect Phantom, read a public Devnet balance, and explicitly sign a 0.000001 SOL self-transfer on Devnet with a verifiable Solana Explorer signature. This is a testnet demonstration only, not a MYRAVEN payment or production settlement rail.
 
 ## Current implementation and honest status
 
@@ -45,14 +45,14 @@ Our initial focus is users in Nigeria who may need to manage local and internati
 | Funding | Preview only; no live payment provider is registered |
 | Bank and payout rails | Not connected for real-money execution |
 | FX quotes and SmartRoute | Illustrative until live liquidity and payout providers are integrated |
-| Solana | Architecture direction and funding data model; no live Solana payment execution is enabled by this repository |
+| Solana | Phantom wallet connection, Devnet balance lookup and user-approved Devnet self-transfer with on-chain confirmation; no mainnet or production payment execution |
 | Intelligence Centre | Firecrawl-backed research endpoint is included; requires `FIRECRAWL_API_KEY` in the server environment |
 
-**No real funds move in the current build.** Connecting a wallet, where available, verifies a public Solana address only; it does not mean MYRAVEN can custody assets or execute a payment.
+**No real funds move in the current build.** The Wallets screen can connect Phantom and submit a user-approved 0.000001 SOL self-transfer on Solana Devnet. This demonstrates wallet signing and on-chain confirmation using valueless test tokens. It does not mean MYRAVEN can custody assets, execute production payments or access a user's private keys.
 
 ## Why Solana?
 
-Solana is the only blockchain network in the project's current Web3 scope. Its fast transaction-confirmation design and low-cost transaction model make it a candidate foundation for digital-asset settlement and payment experiences. The project still needs production-grade wallet and signing flows, provider integrations, security review, reconciliation and operational controls before any real-money Solana flow can be offered.
+Solana is the only blockchain network in the project's current Web3 scope. Its fast transaction-confirmation design and low-cost transaction model make it a candidate foundation for digital-asset settlement and payment experiences. The Devnet wallet-signing flow is an early technical proof. The project still needs production-grade wallet security, provider integrations, independent security review, reconciliation and operational controls before any real-money Solana flow can be offered.
 
 The distinction matters: Solana is the intended technical foundation, but this preview does not currently execute live Solana transfers.
 
