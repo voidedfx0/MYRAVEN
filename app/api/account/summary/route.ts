@@ -41,12 +41,12 @@ export async function GET() {
       .select("id,source_type,source_reference,status,description,created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(25),
+      .limit(250),
     supabase.from("funding_deposits")
       .select("id,funding_method,provider_reference,input_amount,input_currency,target_asset,credited_output_amount,quoted_output_amount,status,blockchain_signature,created_at,updated_at,metadata")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(15),
+      .limit(250),
     supabase.from("user_solana_wallets")
       .select("wallet_address,network,status")
       .eq("user_id", user.id)
@@ -59,7 +59,7 @@ export async function GET() {
       .select("id,sender_user_id,recipient_user_id,recipient_label,amount,source_currency,target_currency,quoted_recipient_amount,status,created_at,updated_at")
       .or(`sender_user_id.eq.${user.id},recipient_user_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(250),
   ]);
 
   const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error || paymentIntentsResult.error;
@@ -329,7 +329,7 @@ export async function GET() {
     balanceSource,
     balanceError,
     transactions,
-    activity: activity.slice(0, 100),
+    activity: activity.slice(0, 250),
     accountMode: "preview",
     moneyMovementEnabled: false,
     note: balanceSource === "solana_devnet"
