@@ -27,6 +27,19 @@ export async function POST(request: Request) {
   }
 
   try {
+    const directoryResponse = await fetch(`https://api.flutterwave.com/v3/banks/${countryCode}?include_provider_type=1`, {
+      headers: { Authorization: `Bearer ${secretKey}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000),
+    });
+    const directory = await directoryResponse.json().catch(() => null);
+    const bankBelongsToCountry = directoryResponse.ok && directory?.status === "success"
+      && Array.isArray(directory?.data)
+      && directory.data.some((bank: { code?: unknown }) => String(bank.code ?? "") === bankCode);
+    if (!bankBelongsToCountry) {
+      return NextResponse.json({ error: "That bank is not listed for the selected country. Choose a bank from the country list." }, { status: 400 });
+    }
+
     const response = await fetch("https://api.flutterwave.com/v3/accounts/resolve", {
       method: "POST",
       headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json", Accept: "application/json" },
