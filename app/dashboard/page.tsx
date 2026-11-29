@@ -61,8 +61,12 @@ function shortAddress(address: string) {
 }
 
 export default function Home() {
-  const [amount, setAmount] = useState("100");
-  const [sourceCurrency, setSourceCurrency] = useState("USD");
+  const [amount, setAmount] = useState("0.1");
+  const [sourceCurrency] = useState("USD");
+  const [localCurrency, setLocalCurrency] = useState("NGN");
+  const [solUsdRate, setSolUsdRate] = useState<number | null>(null);
+  const [solLocalRate, setSolLocalRate] = useState<number | null>(null);
+  const [solRateUpdatedAt, setSolRateUpdatedAt] = useState<string | null>(null);
   const [destinationCurrency, setDestinationCurrency] = useState("NGN");
   const [destination, setDestination] = useState("bank");
   const [preference, setPreference] = useState("balanced");
@@ -106,6 +110,8 @@ export default function Home() {
 
         setDisplayName(data.profile?.display_name ?? "");
         setAccountEmail(data.email ?? "");
+        const profileCurrency: Record<string, string> = { NG: "NGN", GH: "GHS", KE: "KES", US: "USD" };
+        setLocalCurrency(profileCurrency[String(data.profile?.country_code ?? "NG").toUpperCase()] ?? "NGN");
         setBalanceSource(data.balanceSource ?? null);
 
         const rows = Array.isArray(data.balances) ? data.balances : [];
@@ -174,7 +180,7 @@ export default function Home() {
   const [recipientLookupStatus, setRecipientLookupStatus] = useState("");
   const [recipientLookupLoading, setRecipientLookupLoading] = useState(false);
   const [activities, setActivities] = useState<DemoActivity[]>([]);
-  const [activityFilter, setActivityFilter] = useState<ActivityCategory>("sent");
+  const [activityFilter, setActivityFilter] = useState<ActivityCategory | "all">("all");
   const [ussdPhone, setUssdPhone] = useState("");
   const [ussdAmount, setUssdAmount] = useState("25");
   const [ussdResult, setUssdResult] = useState("");
@@ -198,13 +204,23 @@ export default function Home() {
   }, [recipientType, recipientCountry]);
 
   const bestQuote = useMemo(() => quotes.find((quote) => quote.id === selectedRoute) ?? quotes[0], [quotes, selectedRoute]);
-  const filteredActivities = useMemo(() => activities.filter((item) => item.category === activityFilter), [activities, activityFilter]);
+  const filteredActivities = useMemo(() => activityFilter === "all" ? activities : activities.filter((item) => item.category === activityFilter), [activities, activityFilter]);
   const activityCounts = useMemo(() => ({
+    all: activities.length,
     sent: activities.filter((item) => item.category === "sent").length,
     received: activities.filter((item) => item.category === "received").length,
     fund: activities.filter((item) => item.category === "fund").length,
     pending: activities.filter((item) => item.category === "pending").length,
   }), [activities]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/market/sol-price?currency=" + encodeURIComponent(localCurrency), { cache: "no-store" })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Rate unavailable"); return data; })
+      .then((data) => { if (!active) return; setSolUsdRate(Number(data.usd)); setSolLocalRate(Number(data.local)); setSolRateUpdatedAt(data.updatedAt ?? null); })
+      .catch(() => { if (active) { setSolUsdRate(null); setSolLocalRate(null); setSolRateUpdatedAt(null); } });
+    return () => { active = false; };
+  }, [localCurrency]);
 
   async function loadFundingHistory() {
     setFundingHistoryLoading(true);
@@ -296,8 +312,11 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          amount: Number(amount), sourceCurrency, destinationCurrency,
-          destination, preference,
+          amount: Number(amount) * (solUsdRate ?? 0),
+          sourceCurrency,
+          destinationCurrency: recipientType === "local-bank" ? destinationCurrency : "USD",
+          destination,
+          preference,
         }),
       });
       const data = await response.json();
@@ -516,6 +535,7 @@ export default function Home() {
 
           <section className="metrics-grid home-balance-grid">
             <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available SOL</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })} SOL`}</strong><small>{balanceError ? "Balance could not be verified · refresh to retry" : balanceSource === "solana_devnet" ? "Live wallet balance · Solana Devnet test network" : "Verified available balance · posted ledger funds only"}</small><div className="metric-line purple-line" /></article>
+            <article className="metric-card balance-metric-card local-currency-balance-card"><div className="metric-top"><span>Local currency · {localCurrency}</span><Globe2 size={17} /></div><strong>{availableSol === null || solLocalRate === null ? "—" : new Intl.NumberFormat("en-NG", { style: "currency", currency: localCurrency, maximumFractionDigits: 2 }).format(availableSol * solLocalRate)}</strong><small>{availableSol === null ? "Waiting for a verified SOL balance" : solLocalRate === null ? "Live conversion rate unavailable" : "Estimated value of your available SOL" + (solRateUpdatedAt ? " · rate updated " + new Date(solRateUpdatedAt).toLocaleTimeString() : " · indicative live market rate")}</small><div className="metric-line cyan-line" /></article>
           </section>
           <section className="home-shortcuts" aria-label="Payment shortcuts">
             <a className="metric-card home-shortcut" href="#payment"><span>Send</span><ArrowUpRight size={17} /><small>Start a payment</small></a>
@@ -550,8 +570,9 @@ export default function Home() {
                 <small className="pay-ai-disclaimer">Assisted form parsing only. Live AI, recipient lookup and payment execution are not connected yet.</small>
               </div> : null}
               <form onSubmit={calculateRoutes}>
-                <label className="field-label">YOU SEND</label>
-                <div className="amount-field"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min="0.01" step="0.01" required aria-label="Amount to send" /><select value={sourceCurrency} onChange={(event) => setSourceCurrency(event.target.value)} aria-label="Source currency">{["USD","EUR","GBP","CHF","NGN","KES","GHS"].map((currency) => <option key={currency}>{currency}</option>)}</select></div>
+                <label className="field-label">YOU SEND · SOL</label>
+                <div className="amount-field"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min="0.000001" step="0.000001" required aria-label="Amount to send in SOL" /><span className="amount-currency-static">SOL</span></div>
+                <p className="sol-local-equivalent">{solLocalRate && Number.isFinite(Number(amount)) ? "≈ " + new Intl.NumberFormat("en-NG", { style: "currency", currency: localCurrency, maximumFractionDigits: 2 }).format(Number(amount) * solLocalRate) + " " + localCurrency : "Local-currency estimate loads when the live SOL rate is available."}{solRateUpdatedAt ? " · Rate updated " + new Date(solRateUpdatedAt).toLocaleTimeString() : ""}</p>
                 <div className="transfer-connector"><span><ArrowDownLeft size={15} /></span><i /></div>
                 <label className="field-label">RECIPIENT GETS</label>
                 <select className="recipient-method-select" value={recipientType} onChange={(event) => { setRecipientType(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); setRecipientReference(""); setRecipientBank(""); setRecipientBankAccount(""); setRecipientBankName(""); setRecipientLookupStatus(""); setDestination(event.target.value === "local-bank" ? "bank" : "solana"); if (event.target.value === "local-bank") setDestinationCurrency(({ NG: "NGN", GH: "GHS", KE: "KES", US: "USD" } as Record<string, string>)[recipientCountry] || "NGN"); }} aria-label="Recipient destination">
@@ -782,7 +803,7 @@ export default function Home() {
           {activeSection === "activity" ? <section className="panel activity-panel activity-centre" id="activity">
             <div className="activity-centre-heading"><div><span className="panel-kicker">TRANSACTION RECORD CENTRE</span><h2>Activity</h2><p>Real transfers and funding progress only. Preview quotes and approvals are not recorded as completed transactions.</p></div><button type="button" className="connect-button" onClick={() => window.location.reload()}><RefreshCw size={13} /> Refresh</button></div>
             <div className="activity-tabs" role="tablist" aria-label="Activity categories">
-              {([{key:"sent",label:"Sent"},{key:"received",label:"Received"},{key:"fund",label:"Fund"},{key:"pending",label:"Pending"}] as const).map((tab) => <button type="button" role="tab" aria-selected={activityFilter === tab.key} className={activityFilter === tab.key ? "activity-tab active" : "activity-tab"} key={tab.key} onClick={() => setActivityFilter(tab.key)}>{tab.label}<span>{activityCounts[tab.key]}</span></button>)}
+              {([{key:"all",label:"All"},{key:"sent",label:"Sent"},{key:"received",label:"Received"},{key:"fund",label:"Fund"},{key:"pending",label:"Pending"}] as const).map((tab) => <button type="button" role="tab" aria-selected={activityFilter === tab.key} className={activityFilter === tab.key ? "activity-tab active" : "activity-tab"} key={tab.key} onClick={() => setActivityFilter(tab.key)}>{tab.label}<span>{activityCounts[tab.key]}</span></button>)}
             </div>
             <div className="activity-record-list">
               {filteredActivities.length ? filteredActivities.map((item) => <article className="activity-record" key={item.id}>
