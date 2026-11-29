@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Sign in before checking bank details." }, { status: 401 });
 
-  let body: { country?: unknown; bankCode?: unknown; bankName?: unknown; accountNumber?: unknown; accountName?: unknown };
+  let body: { country?: unknown; bankCode?: unknown; bankName?: unknown; accountNumber?: unknown };
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Invalid bank check request." }, { status: 400 });
   }
@@ -21,7 +21,6 @@ export async function POST(request: Request) {
   const bankCode = String(body.bankCode ?? "").trim().slice(0, 80);
   const bankName = String(body.bankName ?? "").trim().slice(0, 140);
   const accountNumber = String(body.accountNumber ?? "").trim();
-  const accountName = String(body.accountName ?? "").trim().slice(0, 140);
 
   if (!countries.some((item) => item.code === country)) return NextResponse.json({ error: "Choose a valid recipient country." }, { status: 400 });
   if (!bankCode || !bankName) return NextResponse.json({ error: "Choose a bank from the MYRAVEN reference directory." }, { status: 400 });
