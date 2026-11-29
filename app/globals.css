@@ -746,3 +746,7 @@ button,a,input,select,textarea{touch-action:manipulation}
 .local-bank-fields select{width:100%;min-height:40px;margin:0 0 12px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:#1b2030;color:#e5e7ef;font-size:11px}
 .local-bank-fields select:disabled{opacity:.7}
 @media(max-width:560px){.amount-field-local-toggle{gap:6px;padding:4px 7px}.amount-unit-switch{gap:2px}.amount-unit-switch button{min-height:31px;padding:0 7px;font-size:8px}}
+
+
+/* Ensure the desktop navigation can scroll to the Services dropdown on shorter screens. */
+@media(min-width:761px){.sidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(167,139,250,.35) transparent}.mrv-service-menu{flex:0 0 auto;margin:12px 0 10px}.mrv-service-menu summary{min-height:42px;background:rgba(139,92,246,.055);border-color:rgba(167,139,250,.22)}}
