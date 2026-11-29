@@ -23,6 +23,16 @@ function titleCase(value: string) {
   return value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function metadataValue(value: unknown, keys: string[]): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  for (const key of keys) {
+    const candidate = record[key];
+    if ((typeof candidate === "string" || typeof candidate === "number") && String(candidate).trim()) return String(candidate);
+  }
+  return null;
+}
+
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
