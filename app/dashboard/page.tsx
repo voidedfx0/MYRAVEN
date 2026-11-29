@@ -68,7 +68,9 @@ export default function Home() {
   const [localCurrency, setLocalCurrency] = useState("NGN");
   const [swapCurrency, setSwapCurrency] = useState("NGN");
   const [accountBalances, setAccountBalances] = useState<Array<{ asset_code: string; network_code: string; account_type: string; balance: string | number }>>([]);
-  const [homeBalanceCurrency, setHomeBalanceCurrency] = useState("SOL");
+  const [homeBalanceCurrency, setHomeBalanceCurrency] = useState("NGN");
+  const [homeSolCurrencyRate, setHomeSolCurrencyRate] = useState<number | null>(null);
+  const [homeSolRateLoading, setHomeSolRateLoading] = useState(false);
   const [swapAmount, setSwapAmount] = useState("0.1");
   const [swapPreviewed, setSwapPreviewed] = useState(false);
   const [solUsdRate, setSolUsdRate] = useState<number | null>(null);
@@ -261,6 +263,22 @@ export default function Home() {
       .catch(() => { if (active) { setSolUsdRate(null); setSolLocalRate(null); setSolRateUpdatedAt(null); } });
     return () => { active = false; };
   }, [swapCurrency]);
+
+  useEffect(() => {
+    let active = true;
+    setHomeSolRateLoading(true);
+    setHomeSolCurrencyRate(null);
+    fetch("/api/market/sol-price?currency=" + encodeURIComponent(homeBalanceCurrency), { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Rate unavailable");
+        return data;
+      })
+      .then((data) => { if (active) setHomeSolCurrencyRate(Number(data.local)); })
+      .catch(() => { if (active) setHomeSolCurrencyRate(null); })
+      .finally(() => { if (active) setHomeSolRateLoading(false); });
+    return () => { active = false; };
+  }, [homeBalanceCurrency]);
 
   async function loadFundingHistory() {
     setFundingHistoryLoading(true);
@@ -604,7 +622,7 @@ export default function Home() {
 
           <section className="metrics-grid home-balance-grid">
             <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available SOL</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })} SOL`}</strong><small>{balanceError ? "Balance could not be verified · refresh to retry" : balanceSource === "solana_devnet" ? "Live wallet balance · Solana Devnet test network" : "Verified available balance · posted ledger funds only"}</small><div className="metric-line purple-line" /></article>
-            <article className="metric-card balance-metric-card local-currency-balance-card"><div className="metric-top"><span>Available balance</span><span className="home-balance-select-wrap"><select className="home-balance-currency-select" aria-label="Choose a funded currency to view" value={homeBalanceCurrency} onChange={(event) => setHomeBalanceCurrency(event.target.value)}>{Array.from(new Set(accountBalances.filter((row) => ["available", "spendable"].includes(row.account_type.toLowerCase()) && Number(row.balance) > 0).map((row) => row.asset_code.toUpperCase()))).map((asset) => <option key={asset} value={asset}>{asset}</option>)}{!accountBalances.some((row) => ["available", "spendable"].includes(row.account_type.toLowerCase()) && Number(row.balance) > 0) ? <option value="SOL">SOL</option> : null}</select><ChevronDown size={13} /></span></div><strong>{balanceLoading || balanceError ? "—" : (accountBalances.filter((row) => row.asset_code.toUpperCase() === homeBalanceCurrency && ["available", "spendable"].includes(row.account_type.toLowerCase())).reduce((sum, row) => sum + Number(row.balance || 0), 0)).toLocaleString("en-US", { maximumFractionDigits: 8 }) + " " + homeBalanceCurrency}</strong><small>{balanceError ? "Balance could not be verified" : "Only available funds are shown · select another funded currency"}</small><div className="metric-line cyan-line" /></article>
+            <article className="metric-card balance-metric-card local-currency-balance-card">  <div className="metric-top"><span>Available balance · estimate</span><span className="home-balance-select-wrap">    <select className="home-balance-currency-select" aria-label="Choose display currency" value={homeBalanceCurrency} onChange={(event) => setHomeBalanceCurrency(event.target.value)}>      <option value="NGN">NGN</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="GHS">GHS</option><option value="KES">KES</option><option value="CHF">CHF</option><option value="CAD">CAD</option><option value="AUD">AUD</option><option value="ZAR">ZAR</option>    </select><ChevronDown size={13} /></span></div>  <strong>{balanceLoading || balanceError || availableSol === null || homeSolRateLoading || homeSolCurrencyRate === null ? "—" : money(availableSol * homeSolCurrencyRate, homeBalanceCurrency)}</strong>  <small>{balanceError ? "SOL balance could not be verified" : homeSolRateLoading ? "Getting live conversion estimate…" : homeSolCurrencyRate === null ? "Conversion rate unavailable · try again shortly" : `Estimated value of your ${availableSol?.toLocaleString("en-US", { maximumFractionDigits: 6 })} SOL balance · live rate`}</small>  <div className="metric-line cyan-line" /></article>
           </section>
           <section className="home-shortcuts" aria-label="Payment shortcuts">
             <a className="metric-card home-shortcut" href="#payment"><span>Send</span><ArrowUpRight size={17} /><small>Start a payment</small></a>
