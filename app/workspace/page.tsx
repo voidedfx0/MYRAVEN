@@ -112,6 +112,7 @@ export default function Home() {
         setAccountEmail(data.email ?? "");
         const profileCurrency: Record<string, string> = { NG: "NGN", GH: "GHS", KE: "KES", US: "USD" };
         setLocalCurrency(profileCurrency[String(data.profile?.country_code ?? "NG").toUpperCase()] ?? "NGN");
+        setDestinationCurrency(profileCurrency[String(data.profile?.country_code ?? "NG").toUpperCase()] ?? "NGN");
         setBalanceSource(data.balanceSource ?? null);
 
         const rows = Array.isArray(data.balances) ? data.balances : [];
@@ -304,8 +305,12 @@ export default function Home() {
 
   async function calculateRoutes(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!solUsdRate || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      setNotice("A live SOL/USD rate is required before calculating this estimate. No funds have been moved.");
+      return;
+    }
     setLoading(true);
-    setNotice("Comparing eligible routes…");
+    setNotice("Comparing illustrative routes from your SOL balance…");
     setApproved(false);
     try {
       const response = await fetch("/api/quotes", {
