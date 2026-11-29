@@ -172,7 +172,7 @@ export async function GET() {
       : `${Number(deposit.input_amount).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${deposit.input_currency}`;
     const status = verifiedSettlement ? "Completed · Devnet"
       : deposit.status === "awaiting_payment" ? "Awaiting payment"
-      : deposit.status === "converting" ? "Conversion pending"
+      : deposit.status === "converting" ? "Payment successful · conversion pending"
       : deposit.status === "submitted_onchain" || deposit.status === "confirming" ? "SOL settlement pending"
       : deposit.status === "credited" ? "Credit requires verification"
       : titleCase(deposit.status);
@@ -189,7 +189,8 @@ export async function GET() {
       {
         stage: "Conversion",
         state: deposit.status === "converting" ? "In progress"
-          : ["submitted_onchain", "confirming"].includes(deposit.status) || verifiedSettlement
+          : verifiedSettlement ? "Complete"
+          : ["submitted_onchain", "confirming"].includes(deposit.status)
             ? "Submitted for settlement"
             : deposit.status === "failed" ? "Not completed"
             : "Waiting",
