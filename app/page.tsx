@@ -78,7 +78,7 @@ export default function Home() {
     </section>
 
     <section className="capabilities-section" id="new-features">
-      <div className="section-heading"><div><label>WHAT'S NEXT IN MYRAVEN <span>NEW / 02</span></label><h2>More ways to<br/><em>move and explore.</em></h2></div><p>New experiences are being added to the MYRAVEN roadmap, extending beyond payments into currency conversion and digital-asset discovery.</p></div>
+      <div className="section-heading"><div><label>WHAT&apos;S NEXT IN MYRAVEN <span>NEW / 02</span></label><h2>More ways to<br/><em>move and explore.</em></h2></div><p>New experiences are being added to the MYRAVEN roadmap, extending beyond payments into currency conversion and digital-asset discovery.</p></div>
       <div className="capability-grid">
         <article className="capability-card">
           <span><ArrowLeftRight size={18}/></span><h3>SOL to your preferred currency</h3>
