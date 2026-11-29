@@ -43,7 +43,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(25),
     supabase.from("funding_deposits")
-      .select("id,input_amount,input_currency,target_asset,credited_output_amount,status,blockchain_signature,created_at,metadata")
+      .select("id,input_amount,input_currency,target_asset,credited_output_amount,quoted_output_amount,status,blockchain_signature,created_at,metadata")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(15),
