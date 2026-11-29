@@ -418,7 +418,7 @@ export default function Home() {
         <div className="workspace-card"><span className="workspace-avatar">M</span><span><b>Personal workspace</b><small>MYRAVEN account</small></span><span className="online-dot" /></div>
         <div className="nav-caption">PLATFORM</div>
         <nav className="side-nav">
-          {nav.map(({ label, icon: Icon }, index) => <a className={index === 0 ? "active" : ""} href={index === 1 ? "#payment" : index === 2 ? "#wallets" : index === 3 ? "#activity" : "#ussd"} key={label}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
+          {nav.map(({ label, icon: Icon }, index) => <a className={index === 0 ? "active" : ""} href={index === 0 ? "#overview" : index === 1 ? "#payment" : index === 2 ? "#wallets" : index === 3 ? "#activity" : "#ussd"} key={label}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
           <ServiceMenu />
         </nav>
         <div className="nav-caption tools-caption">TOOLS</div>
@@ -444,7 +444,7 @@ export default function Home() {
         </header>
 
         <div className="content-wrap">
-          <section className="welcome-row">
+          <section className="welcome-row" id="overview">
             <div><div className="eyebrow"><Sparkles size={13} /> INTELLIGENT PAYMENT ORCHESTRATION</div><h1>Good to see you.</h1><p>Your money, your choices. MYRAVEN connects the routes in between.</p></div>
             <div className="welcome-date"><span>PLATFORM STATUS</span><b><i /> Core preview online</b></div>
           </section>
