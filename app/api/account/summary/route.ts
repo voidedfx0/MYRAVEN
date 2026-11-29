@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 type ActivityRow = {
   id: string;
-  category: "sent" | "received" | "fund" | "pending";
+  category: "sent" | "received" | "fund" | "pending" | "proof";
   title: string;
   detail: string;
   amount: string;
