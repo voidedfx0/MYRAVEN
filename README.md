@@ -12,6 +12,7 @@ The product is being developed with a **Nigeria-first use case in mind**, while 
 
 - **Live preview:** https://myraven.vercel.app
 - **Source code:** https://github.com/voidedfx0/MYRAVEN
+- **Founder / project updates on X:** https://x.com/voidedfx0
 - **Product direction:** a unified experience for payments, funding, currency intelligence and Web3-enabled financial services.
 
 ## The problem we're exploring
