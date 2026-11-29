@@ -18,7 +18,7 @@ type Quote = {
 };
 type WalletConnection = { network: "Solana"; address: string; name: string };
 type ActivityCategory = "sent" | "received" | "fund" | "pending";
-type DemoActivity = { id: string; category: ActivityCategory; title: string; detail: string; amount: string; status: string; time: string; created_at: string; reference: string; counterparty: string; events?: Array<{ stage: string; description: string; created_at: string }> };
+type DemoActivity = { id: string; category: ActivityCategory; title: string; detail: string; amount: string; status: string; time: string; created_at: string; reference: string; counterparty: string; events?: Array<{ stage: string; description: string; created_at: string }>; progress?: Array<{ stage: string; state: string }> };
 type RecipientBank = { id?: number; code: string; name: string };
 type RecipientProfile = { myravenId: string; displayName: string | null; countryCode: string | null };
 
@@ -787,6 +787,7 @@ export default function Home() {
             <div className="activity-record-list">
               {filteredActivities.length ? filteredActivities.map((item) => <article className="activity-record" key={item.id}>
                 <div className="activity-record-main"><span className="activity-mark"><ArrowLeftRight size={14} /></span><div className="activity-record-copy"><b>{item.title} · {item.counterparty}</b><small>{item.detail}</small><small>{item.time} · Ref {item.reference}</small></div><div className="activity-record-value"><b>{item.amount || "Amount unavailable"}</b><small className={item.status.toLowerCase().includes("completed") || item.status.toLowerCase().includes("confirmed") ? "activity-status-positive" : "activity-status-neutral"}>{item.status}</small></div></div>
+                {item.progress?.length ? <div className="activity-progress-list">{item.progress.map((step, index) => <div className="activity-progress-step" key={`${item.id}-progress-${index}`}><i /><span><b>{step.stage}</b><small>{step.state}</small></span></div>)}</div> : null}
                 {item.events?.length ? <div className="activity-event-list">{item.events.map((event, index) => <div className="activity-event" key={`${item.id}-${index}`}><i /><span><b>{event.stage}</b><small>{event.description} · {new Date(event.created_at).toLocaleString()}</small></span></div>)}</div> : null}
               </article>) : <div className="activity-empty"><Activity size={17} /><span><b>No {activityFilter} records yet</b><small>{activityFilter === "fund" ? "Your real Flutterwave payments, conversion stages and verified wallet credits will appear here." : activityFilter === "pending" ? "Scheduled sends and unsettled transfers or funding requests will appear here." : activityFilter === "sent" ? "Confirmed transfers you send will appear here with recipient, amount, date and status." : "Confirmed incoming transfers will appear here with sender, amount and status."}</small></span></div>}
             </div>
