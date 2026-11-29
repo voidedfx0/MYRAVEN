@@ -517,3 +517,11 @@ body{font-family:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-seri
 .activity-event small{font-size:7px;color:#7d8798;line-height:1.5}
 @media(max-width:760px){.activity-centre-heading{align-items:flex-start}.activity-tabs{gap:3px;padding:4px}.activity-tab{font-size:9px;gap:4px}.activity-record-main{align-items:flex-start}.activity-record-value{max-width:115px}.activity-record-value b{overflow-wrap:anywhere}.sidebar{overflow-y:auto}}
 @media(max-width:430px){.activity-centre-heading{flex-direction:column}.activity-centre-heading>.connect-button{align-self:flex-end}.activity-record-main{gap:8px}.activity-record-copy b{font-size:9px}.activity-record-value{max-width:92px}.activity-record-value b{font-size:9px}}
+
+.activity-progress-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 0 39px}
+.activity-progress-step{display:flex;align-items:flex-start;gap:6px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.018)}
+.activity-progress-step>i{width:6px;height:6px;margin-top:3px;border-radius:50%;background:#a995f5;flex:none}
+.activity-progress-step span{display:grid;gap:4px;min-width:0}
+.activity-progress-step b{font-size:7px;color:#cfc6ed}
+.activity-progress-step small{font-size:7px;line-height:1.45;color:#7f899a}
+@media(max-width:560px){.activity-progress-list{grid-template-columns:1fr;margin-left:39px}}
