@@ -641,7 +641,7 @@ export default function Home() {
                   </div>
                   <p style={{ margin: "9px 0", color: "#a9adbd", fontSize: 10, lineHeight: 1.6 }}>{bankResearch?.note ?? "Looking up public information about the selected bank. Your account number is not sent to Firecrawl."}</p>
                   {bankResearch?.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 0", borderTop: "1px solid rgba(255,255,255,.06)", color: "#c4b5fd", fontSize: 10, textDecoration: "none" }}>{source.title}<ArrowUpRight size={12} /></a>)}
-                  <small style={{ display: "block", marginTop: 7, color: "#858b9b", fontSize: 9, lineHeight: 1.55 }}>Account ownership was matched separately by Flutterwave's test account-resolution API. Firecrawl researches public bank information; it does not certify the bank or guarantee a payment is safe.</small>
+                  <small style={{ display: "block", marginTop: 7, color: "#858b9b", fontSize: 9, lineHeight: 1.55 }}>Account ownership was matched separately by Flutterwave&apos;s test account-resolution API. Firecrawl researches public bank information; it does not certify the bank or guarantee a payment is safe.</small>
                 </div> : null}
                 {recipientProfile ? <div className="recipient-verification-card">
                   <div className="recipient-avatar">{(recipientProfile.displayName || "M").slice(0, 1).toUpperCase()}</div>
