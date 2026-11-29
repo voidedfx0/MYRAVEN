@@ -71,6 +71,10 @@ export default function Home() {
   const [availableSol, setAvailableSol] = useState<number | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [balanceError, setBalanceError] = useState(false);
+  const [balanceSource, setBalanceSource] = useState<"ledger" | "solana_devnet" | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [activeSection, setActiveSection] = useState("overview");
   const [externalSolBalance, setExternalSolBalance] = useState<number | null>(null);
   const [externalBalanceLoading, setExternalBalanceLoading] = useState(false);
   const [externalBalanceError, setExternalBalanceError] = useState("");
@@ -91,26 +95,64 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    async function loadWalletBalance() {
+    async function loadAccountSummary() {
       try {
         const response = await fetch("/api/account/summary", { cache: "no-store" });
-        if (!response.ok) throw new Error("Balance unavailable");
         const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Account data unavailable");
+        if (!active) return;
+
+        setDisplayName(data.profile?.display_name ?? "");
+        setAccountEmail(data.email ?? "");
+        setBalanceSource(data.balanceSource ?? null);
+
         const rows = Array.isArray(data.balances) ? data.balances : [];
         const total = rows.reduce((sum: number, row: { asset_code?: string; network_code?: string; account_type?: string; balance?: string | number }) => {
           const isSol = row.asset_code?.toUpperCase() === "SOL" && row.network_code?.toLowerCase() === "solana";
           const isAvailable = ["available", "spendable"].includes((row.account_type ?? "").toLowerCase());
-          return isSol && isAvailable ? sum + Number(row.balance ?? 0) : sum;
+          const value = Number(row.balance ?? 0);
+          return isSol && isAvailable && Number.isFinite(value) ? sum + value : sum;
         }, 0);
-        if (active) setAvailableSol(Number.isFinite(total) ? total : 0);
+
+        if (data.balanceError) {
+          setAvailableSol(null);
+          setBalanceError(true);
+        } else {
+          setAvailableSol(Number.isFinite(total) ? total : 0);
+          setBalanceError(false);
+        }
+
+        const rowsOfActivity = Array.isArray(data.activity) ? data.activity : [];
+        setActivities(rowsOfActivity.map((item: { id: string; title: string; detail: string; amount: string; status: string; created_at: string }) => ({
+          id: item.id,
+          title: item.title,
+          detail: item.detail,
+          amount: item.amount,
+          status: item.status,
+          time: item.created_at ? new Date(item.created_at).toLocaleString() : "",
+        })));
       } catch {
-        if (active) { setAvailableSol(null); setBalanceError(true); }
+        if (active) {
+          setAvailableSol(null);
+          setBalanceError(true);
+        }
       } finally {
         if (active) setBalanceLoading(false);
       }
     }
-    void loadWalletBalance();
+    void loadAccountSummary();
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const validSections = ["overview", "payment", "wallets", "activity", "ussd", "funding", "safety"];
+    const syncActiveSection = () => {
+      const section = window.location.hash.replace(/^#/, "");
+      setActiveSection(validSections.includes(section) ? section : "overview");
+    };
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
   }, []);
 
 
@@ -362,12 +404,18 @@ export default function Home() {
   }
 
   const nav = [
-    { label: "Overview", icon: LayoutDashboard },
-    { label: "Payments", icon: ArrowLeftRight },
-    { label: "Wallets", icon: Wallet },
-    { label: "Activity", icon: Activity },
-    { label: "USSD Preview", icon: Globe2 },
+    { label: "Overview", icon: LayoutDashboard, id: "overview" },
+    { label: "Payments", icon: ArrowLeftRight, id: "payment" },
+    { label: "Wallets", icon: Wallet, id: "wallets" },
+    { label: "Activity", icon: Activity, id: "activity" },
+    { label: "USSD Preview", icon: Globe2, id: "ussd" },
   ];
+  const sectionLabels: Record<string, string> = {
+    overview: "Overview", payment: "Payments", wallets: "Wallets",
+    activity: "Activity", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety",
+  };
+  const greetingName = displayName.trim().split(/\\s+/)[0];
+  const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "M";
 
   return (
     <main className="app-frame">
@@ -418,39 +466,39 @@ export default function Home() {
         <div className="workspace-card"><span className="workspace-avatar">M</span><span><b>Personal workspace</b><small>MYRAVEN account</small></span><span className="online-dot" /></div>
         <div className="nav-caption">PLATFORM</div>
         <nav className="side-nav">
-          {nav.map(({ label, icon: Icon }, index) => <a className={index === 0 ? "active" : ""} href={index === 0 ? "#overview" : index === 1 ? "#payment" : index === 2 ? "#wallets" : index === 3 ? "#activity" : "#ussd"} key={label}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
+          {nav.map(({ label, icon: Icon, id }) => <a className={activeSection === id ? "active" : ""} href={`#${id}`} key={id} onClick={() => { setActiveSection(id); setMenuOpen(false); }}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
           <ServiceMenu />
         </nav>
         <div className="nav-caption tools-caption">TOOLS</div>
         <nav className="side-nav">
-          <a href="#funding"><WalletCards size={17} />Funding</a>
-          <a href="#payment"><Globe2 size={17} />SmartRoute</a>
-          <a href="#safety"><ShieldCheck size={17} />Payment safety</a>
-          <a href="#ussd"><Globe2 size={17} />USSD simulator</a>
-          <a href="#activity"><Bell size={17} />Notifications</a>
+          <a className={activeSection === "funding" ? "active" : ""} href="#funding" onClick={() => { setActiveSection("funding"); setMenuOpen(false); }}><WalletCards size={17} />Funding</a>
+          <a className={activeSection === "payment" ? "active" : ""} href="#payment" onClick={() => { setActiveSection("payment"); setMenuOpen(false); }}><Globe2 size={17} />SmartRoute</a>
+          <a className={activeSection === "safety" ? "active" : ""} href="#safety" onClick={() => { setActiveSection("safety"); setMenuOpen(false); }}><ShieldCheck size={17} />Payment safety</a>
+          <a className={activeSection === "ussd" ? "active" : ""} href="#ussd" onClick={() => { setActiveSection("ussd"); setMenuOpen(false); }}><Globe2 size={17} />USSD simulator</a>
+          <a className={activeSection === "activity" ? "active" : ""} href="#activity" onClick={() => { setActiveSection("activity"); setMenuOpen(false); }}><Bell size={17} />Notifications</a>
           <a href="/settings"><Settings2 size={17} />Settings</a>
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><span className="help-icon"><CircleHelp size={16} /></span><b>Need a hand?</b><p>Explore how MYRAVEN connects payment methods.</p><a href="#payment">Explore platform <ArrowUpRight size={13} /></a></div>
-          <a className="profile-row" href="/settings"><span className="profile-avatar">M</span><span><b>MYRAVEN account</b><small>Account settings</small></span><ChevronDown size={15} /></a>
+          <a className="profile-row" href="/settings"><span className="profile-avatar">{avatarInitial}</span><span><b>{displayName || "MYRAVEN account"}</b><small>{accountEmail || "Account settings"}</small></span><ChevronDown size={15} /></a>
         </div>
       </aside>
 
       <section className="main-area">
         <header className="top-header">
           <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu"><Menu size={19} /></button>
-          <div className="breadcrumb">Workspace <span>/</span> <b>Overview</b></div>
-          <div className="header-actions"><span className="environment-pill"><i /> PREVIEW MODE</span><AuthActions variant="workspace" /><button className="icon-button" aria-label="Notifications"><Bell size={17} /></button><span className="header-avatar">M</span></div>
+          <div className="breadcrumb">Workspace <span>/</span> <b>{sectionLabels[activeSection] ?? "Overview"}</b></div>
+          <div className="header-actions"><span className="environment-pill"><i /> PREVIEW MODE</span><AuthActions variant="workspace" /><button className="icon-button" aria-label="Notifications"><Bell size={17} /></button><span className="header-avatar">{avatarInitial}</span></div>
         </header>
 
         <div className="content-wrap">
           <section className="welcome-row" id="overview">
-            <div><div className="eyebrow"><Sparkles size={13} /> INTELLIGENT PAYMENT ORCHESTRATION</div><h1>Good to see you.</h1><p>Your money, your choices. MYRAVEN connects the routes in between.</p></div>
+            <div><div className="eyebrow"><Sparkles size={13} /> INTELLIGENT PAYMENT ORCHESTRATION</div><h1>{greetingName ? `Good to see you, ${greetingName}.` : "Good to see you."}</h1><p>Your money, your choices. MYRAVEN connects the routes in between.</p></div>
             <div className="welcome-date"><span>PLATFORM STATUS</span><b><i /> Core preview online</b></div>
           </section>
 
           <section className="metrics-grid">
-            <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available to send</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })} SOL`}</strong><small>{balanceError ? "Sign in or refresh to load your ledger balance" : "Verified, available SOL · excludes pending funds"}</small><div className="metric-line purple-line" /></article>
+            <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available SOL</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })} SOL`}</strong><small>{balanceError ? "Balance could not be verified · refresh to retry" : balanceSource === "solana_devnet" ? "Live wallet balance · Solana Devnet test network" : "Verified available balance · posted ledger funds only"}</small><div className="metric-line purple-line" /></article>
             <article className="metric-card"><div className="metric-top"><span>Routes compared</span><ArrowLeftRight size={17} /></div><strong>{quotes.length.toString().padStart(2, "0")}</strong><small>Illustrative route options</small><div className="metric-line cyan-line" /></article>
             <article className="metric-card"><div className="metric-top"><span>Payments completed</span><Check size={17} /></div><strong>{activities.filter((item) => item.status.includes("Completed")).length.toString().padStart(2, "0")}</strong><small>Demo transactions only</small><div className="metric-line green-line" /></article>
             <article className="metric-card"><div className="metric-top"><span>Safety status</span><LockKeyhole size={17} /></div><strong className="metric-word">Protected</strong><small>Approval required for every action</small><div className="metric-line silver-line" /></article>
@@ -661,10 +709,10 @@ export default function Home() {
             {wallets[0] ? <div className="receive-address-value external-receive-address"><div><span className="panel-kicker">EXTERNAL SOLANA DEVNET ADDRESS · READ ONLY</span><code>{wallets[0].address}</code></div><button className="connect-button" onClick={() => { void navigator.clipboard.writeText(wallets[0].address); setWalletMessage("External Solana address copied."); }}>Copy address</button></div> : null}
             <div className="wallet-balance-grid">
               <article className="wallet-balance-card myraven-wallet-card">
-                <div className="wallet-balance-card-top"><span><Wallet size={15} /> MYRAVEN WALLET</span><small>INTERNAL LEDGER</small></div>
+                <div className="wallet-balance-card-top"><span><Wallet size={15} /> MYRAVEN WALLET</span><small>{balanceSource === "solana_devnet" ? "SOLANA DEVNET" : "INTERNAL LEDGER"}</small></div>
                 <strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { maximumFractionDigits: 8 })} SOL`}</strong>
                 <p>Available to send from your MYRAVEN account. Pending funds are excluded.</p>
-                <small className="wallet-card-foot">{balanceError ? "Balance could not be loaded" : "Ledger-backed balance · Solana Devnet · Test only"}</small>
+                <small className="wallet-card-foot">{balanceError ? "Balance could not be verified" : balanceSource === "solana_devnet" ? "Live on-chain balance · Solana Devnet · Test only" : "Ledger-backed balance · verified posted entries"}</small>
               </article>
               <article className="wallet-balance-card external-wallet-card">
                 <div className="wallet-balance-card-top"><span><WalletCards size={15} /> CONNECTED WALLET</span><small>READ ONLY</small></div>
