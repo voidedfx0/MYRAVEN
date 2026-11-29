@@ -231,6 +231,10 @@ export default function Home() {
   const [recipientProfile, setRecipientProfile] = useState<RecipientProfile | null>(null);
   const [recipientLookupStatus, setRecipientLookupStatus] = useState("");
   const [recipientLookupLoading, setRecipientLookupLoading] = useState(false);
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [bankAccountName, setBankAccountName] = useState("");
+  const [bankCheckLoading, setBankCheckLoading] = useState(false);
+  const [bankCheckResult, setBankCheckResult] = useState<{ bankListedInReferenceDirectory: boolean; firecrawlResearch: string; researchSources: { title: string; url: string; description: string }[]; accountOwnership: string; message: string; nextStep: string; payoutEnabled: boolean } | null>(null);
   const [activities, setActivities] = useState<DemoActivity[]>([]);
   const [activityFilter, setActivityFilter] = useState<"Sent" | "Received" | "Fund" | "Pending">("Pending");
   const [ussdPhone, setUssdPhone] = useState("");
@@ -549,6 +553,36 @@ export default function Home() {
     setRecipientLookupStatus("MYRAVEN account-number lookup is not connected yet. Use a MYRAVEN ID for profile matching.");
   }
 
+  async function verifyBankDetails() {
+    const selectedBank = recipientBanks.find((bank) => bank.code === recipientBank);
+    if (!selectedBank) { setRecipientLookupStatus("Choose a bank from the directory first."); return; }
+    if (!/^[A-Za-z0-9 -]{4,34}$/.test(bankAccountNumber.trim())) { setRecipientLookupStatus("Enter an account number using 4–34 letters or digits."); return; }
+    setBankCheckLoading(true);
+    setBankCheckResult(null);
+    setRecipientLookupStatus("");
+    try {
+      const response = await fetch("/api/firecrawl/payment-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          country: recipientCountry,
+          bankCode: selectedBank.code,
+          bankName: selectedBank.name,
+          accountNumber: bankAccountNumber.trim(),
+          accountName: bankAccountName.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Bank details check could not be completed.");
+      setBankCheckResult(data);
+      setRecipientLookupStatus(data.message ?? "Bank research completed.");
+    } catch (error) {
+      setRecipientLookupStatus(error instanceof Error ? error.message : "Bank details check could not be completed.");
+    } finally {
+      setBankCheckLoading(false);
+    }
+  }
+
   function beginSendCountdown() {
     if (!recipientProfile || !["myraven", "account"].includes(recipientType)) {
       setTransferMessage("Verify a MYRAVEN recipient before sending.");
@@ -859,7 +893,7 @@ export default function Home() {
                 <label className="field-label preference-label">RECIPIENT IDENTIFIER</label>
                 {recipientType === "local-bank" ? <div className="local-bank-fields">
                   <label className="field-label">RECIPIENT COUNTRY</label>
-                  <select value={recipientCountry} onChange={(event) => { setRecipientCountry(event.target.value); setRecipientBank(""); setRecipientBankSearch(""); setRecipientLookupStatus(""); }} aria-label="Recipient country">
+                  <select value={recipientCountry} onChange={(event) => { setRecipientCountry(event.target.value); setRecipientBank(""); setRecipientBankSearch(""); setRecipientLookupStatus(""); setBankCheckResult(null); }} aria-label="Recipient country">
                     {fundingCountriesData.countries.filter((country) => country.independent).map((country) => (
                       <option value={country.code} key={country.code}>{country.name} · {country.code}</option>
                     ))}
@@ -873,7 +907,7 @@ export default function Home() {
                       const value = event.target.value;
                       setRecipientBankSearch(value);
                       const match = recipientBanks.find((bank) => bank.name.toLowerCase() === value.trim().toLowerCase());
-                      setRecipientBank(match?.code ?? "");
+                      setRecipientBank(match?.code ?? ""); setBankCheckResult(null);
                     }}
                     placeholder={recipientBanksLoading ? "Loading banks…" : recipientBanks.length ? "Type or choose a bank…" : "No bank records available"}
                     aria-label="Search and choose recipient bank"
@@ -883,7 +917,24 @@ export default function Home() {
                     {recipientBanks.map((bank) => <option value={bank.name} key={bank.id} />)}
                   </datalist>
                   <p className="recipient-lookup-status">{recipientBanksMessage} This is MYRAVEN&apos;s independent reference directory, not a list of payout-enabled banks. Bank payout connections will be added separately.</p>
-                  {recipientBank ? <p className="recipient-lookup-status verified">Selected: {recipientBanks.find((bank) => bank.code === recipientBank)?.name}. Account details and payout steps will be added later.</p> : null}
+                  {recipientBank ? <p className="recipient-lookup-status verified">Selected: {recipientBanks.find((bank) => bank.code === recipientBank)?.name}.</p> : null}
+                  <label className="field-label">ACCOUNT NUMBER</label>
+                  <input className="recipient-reference-input" value={bankAccountNumber} onChange={(event) => { setBankAccountNumber(event.target.value); setBankCheckResult(null); }} placeholder="Enter recipient account number" autoComplete="off" inputMode="text" aria-label="Recipient bank account number" />
+                  <label className="field-label">ACCOUNT HOLDER NAME (AS PROVIDED)</label>
+                  <input className="recipient-reference-input" value={bankAccountName} onChange={(event) => { setBankAccountName(event.target.value); setBankCheckResult(null); }} placeholder="Enter account holder name" autoComplete="off" aria-label="Recipient account holder name" />
+                  <button type="button" className="verify-recipient-button" onClick={verifyBankDetails} disabled={bankCheckLoading || !recipientBank || !bankAccountNumber.trim()}>
+                    <ShieldCheck size={13} /> {bankCheckLoading ? "Checking bank details…" : "Check bank & payment details"}
+                  </button>
+                  {bankCheckResult ? <div className="recipient-verification-card" style={{ alignItems: "flex-start", marginTop: 12 }}>
+                    <div className="recipient-avatar"><ShieldCheck size={16} /></div>
+                    <div className="recipient-verification-copy">
+                      <b>{bankCheckResult.bankListedInReferenceDirectory ? "Bank found in reference directory" : "Bank not confirmed in reference directory"}</b>
+                      <small>Account ownership: not verified · Account-name enquiry is not connected.</small>
+                      <em>{bankCheckResult.firecrawlResearch === "completed" ? "Firecrawl source research completed" : bankCheckResult.firecrawlResearch === "not_configured" ? "Firecrawl API key not connected" : "Firecrawl research unavailable"}</em>
+                      {bankCheckResult.researchSources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 5, color: "#b9a4ff", fontSize: 10 }}>{source.title}</a>)}
+                      <small>{bankCheckResult.nextStep}</small>
+                    </div>
+                  </div> : null}
                 </div> : <div className="recipient-lookup-row">
                   <input className="recipient-reference-input" value={recipientReference} onChange={(event) => { setRecipientReference(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); }} placeholder={recipientType === "myraven" ? "MRV-XXXXXXXXXX" : recipientType === "account" ? "MYRAVEN account number" : "Paste Solana address"} aria-label="Recipient identifier" />
                 </div>}
@@ -903,7 +954,7 @@ export default function Home() {
                   <label className="field-label preference-label">ROUTE PRIORITY</label>
                   <div className="preference-options">{[{id:"balanced",label:"Balanced"},{id:"lowest-cost",label:"Lowest cost"},{id:"fastest",label:"Fastest"},{id:"most-reliable",label:"Reliability"}].map((option) => <button type="button" className={preference === option.id ? "preference-active" : ""} onClick={() => setPreference(option.id)} key={option.id}>{option.label}</button>)}</div>
                   <button className="primary-action" type="submit" disabled={loading}>{loading ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}{loading ? "Checking transfer…" : "Review & proceed"}<ArrowUpRight size={16} /></button>
-                </> : <div className="bank-payout-stage-note"><Landmark size={16}/><span><b>Bank selection complete</b><small>This stage stops at the bank list. Account number, beneficiary verification and payout submission are not active yet.</small></span></div>}
+                </> : <div className="bank-payout-stage-note"><Landmark size={16}/><span><b>Bank selection complete</b><small>MYRAVEN can research the bank and check its reference-directory listing. Account ownership verification and local-bank payout execution still require a connected regulated provider.</small></span></div>}
               </form>
               <div className="notice-line"><ShieldCheck size={14} /> No funds move until you confirm the transfer.</div>
             </section>
