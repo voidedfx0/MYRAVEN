@@ -6,7 +6,7 @@ import ServiceMenu from "@/components/service-menu";
 import SolanaDevnetLab from "@/components/solana-devnet-lab";
 import fundingCountriesData from "../../src/data/funding-countries.json";
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone,
+  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, Coins, CreditCard, Landmark, Smartphone,
   ChevronDown, CircleHelp, Globe2, LayoutDashboard, LockKeyhole,
   Menu, Plus, RefreshCw,
   Settings2, ShieldCheck, Sparkles, Wallet, WalletCards, X,
@@ -152,7 +152,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const validSections = ["home", "payment", "wallets", "activity", "ussd", "funding", "safety", "notifications"];
+    const validSections = ["home", "payment", "wallets", "activity", "markets", "ussd", "funding", "safety", "notifications"];
     const syncActiveSection = () => {
       const section = window.location.hash.replace(/^#/, "");
       setActiveSection(validSections.includes(section) ? section : "home");
@@ -501,11 +501,12 @@ export default function Home() {
     { label: "Payments", icon: ArrowLeftRight, id: "payment" },
     { label: "Wallets", icon: Wallet, id: "wallets" },
     { label: "Activity", icon: Activity, id: "activity" },
+    { label: "Markets · Coming Soon", icon: Coins, id: "markets" },
     { label: "USSD · Coming Soon", icon: Globe2, id: "ussd" },
   ];
   const sectionLabels: Record<string, string> = {
     home: "Home", payment: "Payments", wallets: "Wallets",
-    activity: "Activity", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety", notifications: "Notifications",
+    activity: "Activity", markets: "Markets", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety", notifications: "Notifications",
   };
   const greetingName = displayName.trim().split(/\s+/)[0];
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "M";
@@ -606,6 +607,45 @@ export default function Home() {
             <div className="demo-activity-list">{activities.filter((item) => !item.id.startsWith("pending-funding-")).length ? activities.filter((item) => !item.id.startsWith("pending-funding-")).slice(0, 2).map((item) => <div className="demo-activity-item" key={item.id}><span className="activity-mark"><ArrowLeftRight size={14} /></span><span className="activity-description"><b>{item.title}</b><small>{item.detail} · {item.time}</small></span><span className="activity-amount"><b>{item.amount}</b><small>{item.status}</small></span></div>) : <div className="activity-empty"><Activity size={17} /><span><b>No activity yet</b><small>Verified deposits and real transaction events will appear here.</small></span></div>}</div>
           </section>
           </> : null}
+
+          {activeSection === "markets" ? (
+          <section className="panel activity-panel" id="markets">
+            <div className="panel-heading">
+              <div>
+                <span className="panel-kicker">MARKET INTELLIGENCE · ROADMAP</span>
+                <h2>Meme coin markets</h2>
+                <p>Discover emerging tokens, follow market activity and understand risk before deciding whether to participate.</p>
+              </div>
+              <span className="step-badge">COMING SOON</span>
+            </div>
+            <div className="metrics-grid">
+              <article className="metric-card">
+                <div className="metric-top"><span>Token discovery</span><Coins size={17} /></div>
+                <strong>Planned</strong>
+                <small>Explore emerging meme coins across supported networks.</small>
+              </article>
+              <article className="metric-card">
+                <div className="metric-top"><span>Personal watchlists</span><Activity size={17} /></div>
+                <strong>Planned</strong>
+                <small>Save tokens and follow price and volume changes when market data is connected.</small>
+              </article>
+              <article className="metric-card">
+                <div className="metric-top"><span>Risk intelligence</span><ShieldCheck size={17} /></div>
+                <strong>Planned</strong>
+                <small>Surface contract, liquidity, holder-concentration and scam-risk signals where reliable data is available.</small>
+              </article>
+            </div>
+            <div className="funding-route-status">
+              <div className="funding-route-status-icon"><ShieldCheck size={17} /></div>
+              <div>
+                <span className="panel-kicker">TRADING STATUS</span>
+                <b>Trading is not enabled</b>
+                <p>No live token prices, wallet orders or meme-coin trades are being offered here yet. Any future trading will require supported network integrations, clear fees, security checks and country-specific eligibility.</p>
+              </div>
+              <span className="funding-provider-status">NOT LIVE</span>
+            </div>
+          </section>
+          ) : null}
 
           {activeSection === "payment" ? (
           <div className="work-grid">
