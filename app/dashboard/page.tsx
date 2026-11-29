@@ -154,24 +154,6 @@ export default function Home() {
   }, []);
 
 
-  useEffect(() => {
-    if (recipientType !== "local-bank") return;
-    let active = true;
-    setRecipientBankOptions([]);
-    setRecipientBank("");
-    setRecipientBankName("");
-    setBankDirectoryLoading(true);
-    fetch(`/api/recipients/banks?country=${encodeURIComponent(recipientCountry)}`, { cache: "no-store" })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? "Bank directory unavailable.");
-        if (active) setRecipientBankOptions(Array.isArray(data.banks) ? data.banks : []);
-      })
-      .catch((error) => { if (active) setRecipientLookupStatus(error instanceof Error ? error.message : "Bank directory unavailable."); })
-      .finally(() => { if (active) setBankDirectoryLoading(false); });
-    return () => { active = false; };
-  }, [recipientType, recipientCountry]);
-
   const [walletMessage, setWalletMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedRoute, setSelectedRoute] = useState("");
@@ -196,6 +178,24 @@ export default function Home() {
   const [ussdPhone, setUssdPhone] = useState("");
   const [ussdAmount, setUssdAmount] = useState("25");
   const [ussdResult, setUssdResult] = useState("");
+
+  useEffect(() => {
+    if (recipientType !== "local-bank") return;
+    let active = true;
+    setRecipientBankOptions([]);
+    setRecipientBank("");
+    setRecipientBankName("");
+    setBankDirectoryLoading(true);
+    fetch(`/api/recipients/banks?country=${encodeURIComponent(recipientCountry)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Bank directory unavailable.");
+        if (active) setRecipientBankOptions(Array.isArray(data.banks) ? data.banks : []);
+      })
+      .catch((error) => { if (active) setRecipientLookupStatus(error instanceof Error ? error.message : "Bank directory unavailable."); })
+      .finally(() => { if (active) setBankDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [recipientType, recipientCountry]);
 
   const bestQuote = useMemo(() => quotes.find((quote) => quote.id === selectedRoute) ?? quotes[0], [quotes, selectedRoute]);
   const filteredActivities = useMemo(() => activities.filter((item) => item.category === activityFilter), [activities, activityFilter]);
