@@ -5,11 +5,15 @@ export const dynamic = "force-dynamic";
 
 type ActivityRow = {
   id: string;
+  category: "sent" | "received" | "fund" | "pending";
   title: string;
   detail: string;
   amount: string;
   status: string;
   created_at: string;
+  reference: string;
+  counterparty: string;
+  events?: Array<{ stage: string; description: string; created_at: string }>;
 };
 
 function titleCase(value: string) {
@@ -24,7 +28,7 @@ export async function GET() {
     return NextResponse.json({ error: "Sign in to view your MYRAVEN account." }, { status: 401 });
   }
 
-  const [profileResult, accountsResult, transactionsResult, depositsResult, walletResult] = await Promise.all([
+  const [profileResult, accountsResult, transactionsResult, depositsResult, walletResult, paymentIntentsResult] = await Promise.all([
     supabase.from("profiles")
       .select("myraven_id,display_name,country_code,preferred_language,account_type,created_at")
       .eq("id", user.id)
@@ -51,31 +55,109 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase.from("payment_intents")
+      .select("id,sender_user_id,recipient_user_id,recipient_label,amount,source_currency,target_currency,quoted_recipient_amount,status,created_at,updated_at")
+      .or(`sender_user_id.eq.${user.id},recipient_user_id.eq.${user.id}`)
+      .order("created_at", { ascending: false })
+      .limit(100),
   ]);
 
-  const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error;
+  const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error || paymentIntentsResult.error;
   if (queryError) {
     return NextResponse.json({ error: "Account data is temporarily unavailable." }, { status: 503 });
   }
 
   const transactions = transactionsResult.data ?? [];
   const deposits = depositsResult.data ?? [];
-  const activity: ActivityRow[] = transactions.map((transaction) => {
+  const paymentIntents = paymentIntentsResult.data ?? [];
+  const paymentIntentIds = paymentIntents.map((intent) => intent.id);
+  const [eventsResult, attemptsResult] = paymentIntentIds.length ? await Promise.all([
+    supabase.from("payment_events")
+      .select("payment_intent_id,stage,description,created_at")
+      .in("payment_intent_id", paymentIntentIds)
+      .order("created_at", { ascending: true }),
+    supabase.from("payment_attempts")
+      .select("payment_intent_id,provider_code,rail_code,status,external_reference,failure_code,started_at,completed_at")
+      .in("payment_intent_id", paymentIntentIds)
+      .order("started_at", { ascending: true }),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  if (eventsResult.error || attemptsResult.error) {
+    return NextResponse.json({ error: "Payment history is temporarily unavailable." }, { status: 503 });
+  }
+  const paymentEvents = eventsResult.data ?? [];
+  const paymentAttempts = attemptsResult.data ?? [];
+  const activity: ActivityRow[] = [];
+
+  const paymentStatusLabel: Record<string, string> = {
+    draft: "Draft",
+    awaiting_authorization: "Awaiting approval",
+    authorized: "Authorized",
+    processing: "Processing",
+    completed: "Completed",
+    failed: "Failed",
+    cancelled: "Cancelled",
+    recovery_pending: "Recovery pending",
+    refunded: "Refunded",
+  };
+  const pendingPaymentStatuses = new Set(["draft", "awaiting_authorization", "authorized", "processing", "recovery_pending"]);
+
+  for (const intent of paymentIntents) {
+    const isSender = intent.sender_user_id === user.id;
+    const isPending = pendingPaymentStatuses.has(intent.status);
+    const counterparty = isSender
+      ? (intent.recipient_label || "Recipient")
+      : "MYRAVEN sender";
+    const numericAmount = Number(isSender ? intent.amount : (intent.quoted_recipient_amount ?? intent.amount));
+    const currency = isSender ? intent.source_currency : intent.target_currency;
+    const amount = Number.isFinite(numericAmount)
+      ? `${isSender ? "-" : "+"}${numericAmount.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${currency}`
+      : "";
+    const events = paymentEvents
+      .filter((event) => event.payment_intent_id === intent.id)
+      .map((event) => ({ stage: titleCase(event.stage), description: event.description || titleCase(event.stage), created_at: event.created_at }));
+    const attempts = paymentAttempts.filter((attempt) => attempt.payment_intent_id === intent.id);
+    const latestAttempt = attempts[attempts.length - 1];
+    const reference = `MRV-${intent.id.replace(/-/g, "").slice(-10).toUpperCase()}`;
+    const row: ActivityRow = {
+      id: `payment-${intent.id}`,
+      category: isPending ? "pending" : isSender ? "sent" : "received",
+      title: isSender ? "Sent" : "Received",
+      detail: `${isSender ? "To" : "From"} ${counterparty}`,
+      amount,
+      status: paymentStatusLabel[intent.status] || titleCase(intent.status),
+      created_at: intent.created_at,
+      reference: latestAttempt?.external_reference || reference,
+      counterparty,
+      events,
+    };
+    activity.push(row);
+  }
+
+  const paymentReferences = new Set(paymentIntents.map((intent) => intent.id));
+  for (const transaction of transactions) {
+    if (transaction.source_reference && paymentReferences.has(transaction.source_reference)) continue;
     const description = transaction.description || titleCase(transaction.source_type);
     const match = description.match(/\b(Sent|Received)\s+([0-9]+(?:\.[0-9]+)?)\s+([A-Z]{2,6})/i);
     const amount = match
       ? `${match[1].toLowerCase() === "sent" ? "-" : "+"}${match[2]} ${match[3].toUpperCase()}`
       : "";
-    return {
+    const isPending = transaction.status === "pending";
+    const isReceived = /^received\b/i.test(description);
+    const reference = transaction.source_reference || `MRV-${transaction.id.replace(/-/g, "").slice(-10).toUpperCase()}`;
+    activity.push({
       id: `ledger-${transaction.id}`,
-      title: description,
-      detail: transaction.source_reference ? `Reference ${transaction.source_reference}` : titleCase(transaction.source_type),
+      category: isPending ? "pending" : isReceived ? "received" : "sent",
+      title: isReceived ? "Received" : "Sent",
+      detail: description,
       amount,
-      status: transaction.status === "posted" ? "Posted to ledger" : titleCase(transaction.status),
+      status: transaction.status === "posted" ? "Confirmed · Ledger" : titleCase(transaction.status),
       created_at: transaction.created_at,
-    };
-  });
+      reference,
+      counterparty: description.match(/\b(?:to|from)\s+(.+?)(?:\s+(?:via|using|ref)\b|$)/i)?.[1] || "Details in reference",
+    });
+  }
 
+  const pendingFundingStatuses = new Set(["created", "awaiting_payment", "processing", "converting", "submitted_onchain", "confirming", "recovery_pending"]);
   for (const deposit of deposits) {
     const treasury = deposit.metadata?.treasury_settlement;
     const verifiedSettlement = deposit.status === "credited"
@@ -83,17 +165,33 @@ export async function GET() {
       && treasury?.wallet_credited === true
       && Boolean(deposit.blockchain_signature)
       && Number(deposit.credited_output_amount) > 0;
+    const outputAmount = Number(deposit.credited_output_amount ?? deposit.quoted_output_amount ?? 0);
     const amount = verifiedSettlement
-      ? `+${Number(deposit.credited_output_amount).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${deposit.target_asset}`
+      ? `+${outputAmount.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${deposit.target_asset}`
       : `${Number(deposit.input_amount).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${deposit.input_currency}`;
-    activity.push({
+    const status = verifiedSettlement ? "Completed · Devnet"
+      : deposit.status === "awaiting_payment" ? "Awaiting payment"
+      : deposit.status === "converting" ? "Conversion pending"
+      : deposit.status === "submitted_onchain" || deposit.status === "confirming" ? "SOL settlement pending"
+      : deposit.status === "credited" ? "Credit requires verification"
+      : titleCase(deposit.status);
+    const reference = deposit.provider_reference || `MRV-FUND-${deposit.id.replace(/-/g, "").slice(-8).toUpperCase()}`;
+    const detail = `${titleCase(deposit.funding_method)} · ${deposit.input_currency} → ${deposit.target_asset}`;
+    const row: ActivityRow = {
       id: `funding-${deposit.id}`,
-      title: verifiedSettlement ? "Wallet funded" : "Funding request",
-      detail: verifiedSettlement ? `Confirmed on Solana Devnet · ${deposit.input_currency} funding` : `${deposit.target_asset} wallet funding`,
+      category: "fund",
+      title: "Fund",
+      detail,
       amount,
-      status: verifiedSettlement ? "Completed · Devnet" : titleCase(deposit.status),
+      status,
       created_at: deposit.created_at,
-    });
+      reference,
+      counterparty: "Your MYRAVEN wallet",
+    };
+    activity.push(row);
+    if (pendingFundingStatuses.has(deposit.status)) {
+      activity.push({ ...row, id: `pending-funding-${deposit.id}`, category: "pending" });
+    }
   }
 
   activity.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -203,7 +301,7 @@ export async function GET() {
     balanceSource,
     balanceError,
     transactions,
-    activity: activity.slice(0, 15),
+    activity: activity.slice(0, 100),
     accountMode: "preview",
     moneyMovementEnabled: false,
     note: balanceSource === "solana_devnet"
