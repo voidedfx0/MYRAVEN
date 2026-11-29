@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Clock3, CreditCard, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, WalletCards, X } from "lucide-react";
+import { ChevronDown, Clock3, CreditCard, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, X } from "lucide-react";
 
 const services = [
   { title: "Bill payments", group: "EVERYDAY PAYMENTS", icon: ReceiptText, detail: "Pay electricity, water, internet and TV subscriptions. Supported billers and countries will appear when the service launches." },
@@ -16,7 +16,6 @@ export default function ServiceMenu() {
   const [selected, setSelected] = useState<(typeof services)[number] | null>(null);
   return (
     <>
-      <a className="mrv-wallet-overview-link" href="/wallet-preview"><WalletCards size={16} />Wallet overview<span>VIEW</span></a>
       <details className="mrv-service-menu">
         <summary><span className="mrv-service-menu-label"><ReceiptText size={17} />Services</span><ChevronDown className="mrv-service-chevron" size={14} /></summary>
         <div className="mrv-service-dropdown">
