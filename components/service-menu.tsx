@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Clock3, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, X } from "lucide-react";
+import { ChevronDown, Clock3, CreditCard, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, WalletCards, X } from "lucide-react";
 
 const services = [
   { title: "Bill payments", group: "EVERYDAY PAYMENTS", icon: ReceiptText, detail: "Pay electricity, water, internet and TV subscriptions. Supported billers and countries will appear when the service launches." },
@@ -9,12 +9,14 @@ const services = [
   { title: "Betting", group: "SUPPORTED OPERATORS", icon: Trophy, detail: "Deposits to supported, appropriately licensed betting operators may be available where permitted. Age, identity and location checks may apply." },
   { title: "Gaming coins", group: "GAMES & DIGITAL GOODS", icon: Gamepad2, detail: "Buy supported gaming coins, points and digital credits. Game catalogue, regions and denominations will be shown before launch." },
   { title: "Add SOL savings", group: "SAVE & PLAN", icon: PiggyBank, detail: "Plan flexible SOL savings or choose a fixed lock period, with a clear maturity date and disclosed terms. No SOL can be deposited or locked yet, and no yield is promised." },
+  { title: "SOL Virtual Card", group: "CARDS & SPENDING", icon: CreditCard, detail: "A planned virtual card experience designed to let eligible users spend supported card balances funded through their MYRAVEN wallet. Issuing partner, supported countries, fees, eligibility and card-network availability are not confirmed yet. No card can be created or used today." },
 ];
 
 export default function ServiceMenu() {
   const [selected, setSelected] = useState<(typeof services)[number] | null>(null);
   return (
     <>
+      <a className="mrv-wallet-overview-link" href="/wallet-preview"><WalletCards size={16} />Wallet overview<span>VIEW</span></a>
       <details className="mrv-service-menu">
         <summary><span className="mrv-service-menu-label"><ReceiptText size={17} />Services</span><ChevronDown className="mrv-service-chevron" size={14} /></summary>
         <div className="mrv-service-dropdown">
@@ -33,11 +35,15 @@ export default function ServiceMenu() {
           <span className="mrv-service-status"><Clock3 size={13} /> COMING SOON</span>
           <h2 id="mrv-service-title">{selected.title}</h2>
           <p>{selected.detail}</p>
-          <div className="mrv-service-foot">This feature is being prepared. No payment or savings action is processed yet.</div>
+          <div className="mrv-service-foot">This feature is being prepared. No payment, card issuance or savings action is processed yet.</div>
           <button className="mrv-service-done" type="button" onClick={() => setSelected(null)}>Got it</button>
         </section>
       </div> : null}
       <style jsx>{`
+        .mrv-wallet-overview-link{display:flex;align-items:center;gap:11px;margin:3px 0;padding:11px 13px;border:1px solid rgba(84,217,239,.14);border-radius:11px;background:linear-gradient(100deg,rgba(84,217,239,.07),rgba(155,123,255,.06));color:#d9e8f3;font-size:12px;font-weight:650;transition:background .2s,border-color .2s}
+        .mrv-wallet-overview-link:hover{background:rgba(84,217,239,.12);border-color:rgba(84,217,239,.3)}
+        .mrv-wallet-overview-link :global(svg){color:#83ddeb}
+        .mrv-wallet-overview-link span{margin-left:auto;color:#8fd8e4;font-size:8px;letter-spacing:.1em}
         .mrv-service-menu{margin:3px 0;color:#a9a5ba}
         .mrv-service-menu summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border:1px solid rgba(167,139,250,.12);border-radius:11px;cursor:pointer;font-size:13px;font-weight:650;transition:background .2s,border-color .2s}
         .mrv-service-menu summary::-webkit-details-marker{display:none}
