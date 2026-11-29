@@ -431,7 +431,7 @@ export default function Home() {
           <a href="/settings"><Settings2 size={17} />Settings</a>
         </nav>
         <div className="sidebar-bottom">
-          <div className="help-card"><span className="help-icon"><CircleHelp size={16} /></span><b>Need a hand?</b><p>Explore how MYRAVEN connects payment methods.</p><a href="#how">Explore platform <ArrowUpRight size={13} /></a></div>
+          <div className="help-card"><span className="help-icon"><CircleHelp size={16} /></span><b>Need a hand?</b><p>Explore how MYRAVEN connects payment methods.</p><a href="#payment">Explore platform <ArrowUpRight size={13} /></a></div>
           <a className="profile-row" href="/settings"><span className="profile-avatar">M</span><span><b>MYRAVEN account</b><small>Account settings</small></span><ChevronDown size={15} /></a>
         </div>
       </aside>
