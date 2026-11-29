@@ -3,6 +3,19 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+type ActivityRow = {
+  id: string;
+  title: string;
+  detail: string;
+  amount: string;
+  status: string;
+  created_at: string;
+};
+
+function titleCase(value: string) {
+  return value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -11,9 +24,9 @@ export async function GET() {
     return NextResponse.json({ error: "Sign in to view your MYRAVEN account." }, { status: 401 });
   }
 
-  const [profileResult, accountsResult, transactionsResult, postedTransactionsResult] = await Promise.all([
+  const [profileResult, accountsResult, transactionsResult, depositsResult, walletResult] = await Promise.all([
     supabase.from("profiles")
-      .select("myraven_id,display_name,first_name,last_name,country_code,preferred_language,account_type,account_number,created_at")
+      .select("myraven_id,display_name,country_code,preferred_language,account_type,created_at")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.from("ledger_accounts")
@@ -25,63 +38,176 @@ export async function GET() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25),
-    supabase.from("ledger_transactions")
-      .select("id")
+    supabase.from("funding_deposits")
+      .select("id,input_amount,input_currency,target_asset,credited_output_amount,status,blockchain_signature,created_at,metadata")
       .eq("user_id", user.id)
-      .eq("status", "posted"),
+      .order("created_at", { ascending: false })
+      .limit(15),
+    supabase.from("user_solana_wallets")
+      .select("wallet_address,network,status")
+      .eq("user_id", user.id)
+      .eq("network", "solana-devnet")
+      .eq("status", "provisioned")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
-  const initialError = profileResult.error || accountsResult.error || transactionsResult.error || postedTransactionsResult.error;
-  if (initialError) {
+  const queryError = profileResult.error || accountsResult.error || transactionsResult.error || depositsResult.error || walletResult.error;
+  if (queryError) {
     return NextResponse.json({ error: "Account data is temporarily unavailable." }, { status: 503 });
   }
 
+  const transactions = transactionsResult.data ?? [];
+  const deposits = depositsResult.data ?? [];
+  const activity: ActivityRow[] = transactions.map((transaction) => {
+    const description = transaction.description || titleCase(transaction.source_type);
+    const match = description.match(/\b(Sent|Received)\s+([0-9]+(?:\.[0-9]+)?)\s+([A-Z]{2,6})/i);
+    const amount = match
+      ? `${match[1].toLowerCase() === "sent" ? "-" : "+"}${match[2]} ${match[3].toUpperCase()}`
+      : "";
+    return {
+      id: `ledger-${transaction.id}`,
+      title: description,
+      detail: transaction.source_reference ? `Reference ${transaction.source_reference}` : titleCase(transaction.source_type),
+      amount,
+      status: transaction.status === "posted" ? "Posted to ledger" : titleCase(transaction.status),
+      created_at: transaction.created_at,
+    };
+  });
+
+  for (const deposit of deposits) {
+    const treasury = deposit.metadata?.treasury_settlement;
+    const verifiedSettlement = deposit.status === "credited"
+      && treasury?.transfer_status === "confirmed"
+      && treasury?.wallet_credited === true
+      && Boolean(deposit.blockchain_signature)
+      && Number(deposit.credited_output_amount) > 0;
+    const amount = verifiedSettlement
+      ? `+${Number(deposit.credited_output_amount).toLocaleString("en-US", { maximumFractionDigits: 8 })} ${deposit.target_asset}`
+      : `${Number(deposit.input_amount).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${deposit.input_currency}`;
+    activity.push({
+      id: `funding-${deposit.id}`,
+      title: verifiedSettlement ? "Wallet funded" : "Funding request",
+      detail: verifiedSettlement ? `Confirmed on Solana Devnet · ${deposit.input_currency} funding` : `${deposit.target_asset} wallet funding`,
+      amount,
+      status: verifiedSettlement ? "Completed · Devnet" : titleCase(deposit.status),
+      created_at: deposit.created_at,
+    });
+  }
+
+  activity.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  let balances: Array<{ account_id: string; asset_code: string; network_code: string; account_type: string; balance: string }> = [];
+  let balanceSource: "ledger" | "solana_devnet" | null = null;
+  let balanceError: string | null = null;
   const accounts = accountsResult.data ?? [];
-  const postedTransactionIds = (postedTransactionsResult.data ?? []).map((transaction) => transaction.id);
-  let entries: Array<{ account_id: string; direction: string; amount: string | number; asset_code: string }> = [];
 
-  if (postedTransactionIds.length > 0) {
-    const entriesResult = await supabase.from("ledger_entries")
-      .select("account_id,direction,amount,asset_code")
+  if (accounts.length > 0) {
+    const { data: postedTransactions, error: postedError } = await supabase.from("ledger_transactions")
+      .select("id")
       .eq("user_id", user.id)
-      .in("transaction_id", postedTransactionIds);
-
-    if (entriesResult.error) {
-      return NextResponse.json({ error: "Your posted balance entries could not be loaded." }, { status: 503 });
+      .eq("status", "posted");
+    if (postedError) {
+      balanceError = "Posted ledger transactions could not be checked.";
+    } else {
+      const transactionIds = (postedTransactions ?? []).map((transaction) => transaction.id);
+      let entries: Array<{ account_id: string; direction: string; amount: string | number }> = [];
+      if (transactionIds.length > 0) {
+        const { data, error } = await supabase.from("ledger_entries")
+          .select("account_id,direction,amount")
+          .eq("user_id", user.id)
+          .in("transaction_id", transactionIds);
+        if (error) balanceError = "Posted ledger entries could not be loaded.";
+        else entries = data ?? [];
+      }
+      if (!balanceError) {
+        const totals = new Map<string, number>();
+        for (const account of accounts) totals.set(account.id, 0);
+        for (const entry of entries) {
+          if (!totals.has(entry.account_id)) continue;
+          const value = Number(entry.amount);
+          if (!Number.isFinite(value)) continue;
+          totals.set(entry.account_id, (totals.get(entry.account_id) ?? 0) + (entry.direction === "credit" ? value : -value));
+        }
+        balances = accounts.map((account) => ({
+          account_id: account.id,
+          asset_code: account.asset_code,
+          network_code: account.network_code,
+          account_type: account.account_type,
+          balance: String(totals.get(account.id) ?? 0),
+        }));
+        balanceSource = "ledger";
+      }
     }
-    entries = entriesResult.data ?? [];
+  } else if (walletResult.data?.wallet_address) {
+    const network = (process.env.SOLANA_NETWORK ?? "devnet").toLowerCase();
+    const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
+    let rpc: URL | null = null;
+    try { rpc = new URL(rpcUrl); } catch { rpc = null; }
+    const host = rpc?.hostname.toLowerCase() ?? "";
+    const allowedHost = host === "api.devnet.solana.com" || host.startsWith("devnet.") || host.includes(".devnet.");
+    if (network !== "devnet" || rpc?.protocol !== "https:" || !allowedHost) {
+      balanceError = "MYRAVEN is locked to Solana Devnet. A valid Devnet RPC endpoint is required.";
+    } else {
+      try {
+        const response = await fetch(rpcUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: "myraven-account-summary",
+            method: "getBalance",
+            params: [walletResult.data.wallet_address, { commitment: "confirmed" }],
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(9000),
+        });
+        const payload = await response.json();
+        const lamports = Number(payload?.result?.value);
+        if (!response.ok || payload?.error || !Number.isFinite(lamports)) {
+          balanceError = "The Solana Devnet wallet balance could not be verified.";
+        } else {
+          balances = [{
+            account_id: "solana-devnet-wallet",
+            asset_code: "SOL",
+            network_code: "SOLANA",
+            account_type: "available",
+            balance: String(lamports / 1_000_000_000),
+          }];
+          balanceSource = "solana_devnet";
+        }
+      } catch {
+        balanceError = "The Solana Devnet balance lookup timed out. Refresh to try again.";
+      }
+    }
+  } else {
+    balanceError = "No active MYRAVEN Solana Devnet wallet is linked to this account.";
   }
-
-  const balanceByAccount = new Map<string, number>();
-  for (const account of accounts) balanceByAccount.set(account.id, 0);
-
-  for (const entry of entries) {
-    if (!balanceByAccount.has(entry.account_id)) continue;
-    const amount = Number(entry.amount);
-    if (!Number.isFinite(amount)) continue;
-    const current = balanceByAccount.get(entry.account_id) ?? 0;
-    balanceByAccount.set(entry.account_id, current + (entry.direction === "credit" ? amount : -amount));
-  }
-
-  const balances = accounts.map((account) => ({
-    account_id: account.id,
-    asset_code: account.asset_code,
-    network_code: account.network_code,
-    account_type: account.account_type,
-    balance: String(balanceByAccount.get(account.id) ?? 0),
-  }));
 
   const profile = profileResult.data;
   return NextResponse.json({
     profile: profile ? {
       ...profile,
-      display_name: profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null,
-    } : null,
+      display_name: profile.display_name || user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || null,
+    } : {
+      display_name: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || null,
+      myraven_id: null,
+      country_code: null,
+      preferred_language: "en",
+      account_type: "personal",
+      created_at: null,
+    },
     email: user.email ?? null,
     balances,
-    transactions: transactionsResult.data ?? [],
+    balanceSource,
+    balanceError,
+    transactions,
+    activity: activity.slice(0, 15),
     accountMode: "preview",
     moneyMovementEnabled: false,
-    note: "Balances are calculated from posted ledger entries only. Pending, failed, and unverified funds are excluded.",
+    note: balanceSource === "solana_devnet"
+      ? "Balance is read live from the linked Solana Devnet wallet. This is test-network SOL, not mainnet funds."
+      : "Balances are based on posted ledger entries only. Pending and unverified funds are excluded.",
   });
 }
