@@ -616,7 +616,7 @@ export default function Home() {
               <div>
                 <span className="panel-kicker">ASSET CONVERSION · ROADMAP</span>
                 <h2>Swap and hold value</h2>
-                <p>Convert SOL into supported digital currencies such as USDC, hold your balance, and explore fiat cash-out routes when you need them.</p>
+                <p>Convert SOL directly into the fiat currency you prefer, such as naira, dollars, pounds or euros. Hold your converted balance and use supported local cash-out routes when available.</p>
               </div>
               <span className="step-badge">COMING SOON</span>
             </div>
@@ -627,9 +627,9 @@ export default function Home() {
                 <small>Start with your supported Solana balance.</small>
               </article>
               <article className="metric-card">
-                <div className="metric-top"><span>Convert to</span><ArrowLeftRight size={17} /></div>
-                <strong>USDC</strong>
-                <small>Hold a dollar-denominated digital asset, subject to network and provider support.</small>
+                <div className="metric-top"><span>Convert to · Your preferred currency</span><ArrowLeftRight size={17} /></div>
+                <strong>NGN · USD · EUR · GBP</strong>
+                <small>Initial currencies: Nigerian naira, US dollar, euro, British pound, Ghanaian cedi, Kenyan shilling, Swiss franc, Canadian dollar, Australian dollar and South African rand. More currencies can be added later.</small>
               </article>
               <article className="metric-card">
                 <div className="metric-top"><span>Then</span><Landmark size={17} /></div>
@@ -649,8 +649,8 @@ export default function Home() {
             <div className="funding-next-step">
               <div>
                 <span className="panel-kicker">IMPORTANT DISTINCTION</span>
-                <b>Swapping is not the same as withdrawing fiat</b>
-                <p>Holding USDC keeps value in a digital asset; it does not create a bank balance. A separate verified off-ramp, identity checks and supported country corridor will be needed to pay out local currency.</p>
+                <b>Convert SOL into the currency you actually use</b>
+                <p>The intended flow is SOL → your selected fiat currency (for example NGN, USD, EUR or GBP). Your preferred currency will be chosen from the supported list. Actual delivery to a bank or mobile-money account still requires a separate compliant payout partner and country support.</p>
               </div>
               <span className="read-only-tag"><LockKeyhole size={11} /> NO LIVE SWAPS</span>
             </div>
