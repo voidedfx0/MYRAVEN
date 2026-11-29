@@ -119,17 +119,29 @@ export async function GET() {
     const attempts = paymentAttempts.filter((attempt) => attempt.payment_intent_id === intent.id);
     const latestAttempt = attempts[attempts.length - 1];
     const reference = `MRV-${intent.id.replace(/-/g, "").slice(-10).toUpperCase()}`;
+    const progressStages = [
+      { stage: "Created", keys: ["created", "payment_created"] },
+      { stage: "Recipient verified", keys: ["recipient_verified", "recipient_verification", "beneficiary_verified"] },
+      { stage: "Authorized", keys: ["authorized", "authorization"] },
+      { stage: "Solana confirmation", keys: ["solana_confirmation", "onchain_submitted", "confirmed_onchain", "settlement_confirmed"] },
+      { stage: "Completed", keys: ["completed"] },
+    ];
+    const progress = progressStages.map((step) => {
+      const matched = events.find((event) => step.keys.some((key) => event.stage.toLowerCase().replace(/[ -]/g, "_").includes(key)));
+      return { stage: step.stage, state: matched?.description ?? "Not recorded yet" };
+    });
     const row: ActivityRow = {
       id: `payment-${intent.id}`,
       category: isPending ? "pending" : isSender ? "sent" : "received",
       title: isSender ? "Sent" : "Received",
-      detail: `${isSender ? "To" : "From"} ${counterparty}`,
+      detail: `${isSender ? "To" : "From"} ${counterparty} · ${intent.source_currency} → ${intent.target_currency}`,
       amount,
       status: paymentStatusLabel[intent.status] || titleCase(intent.status),
       created_at: intent.created_at,
       reference: latestAttempt?.external_reference || reference,
       counterparty,
       events,
+      progress,
     };
     activity.push(row);
   }
