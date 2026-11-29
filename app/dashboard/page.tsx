@@ -6,7 +6,7 @@ import ServiceHub from "@/components/service-hub";
 import ServiceMenu from "@/components/service-menu";
 import fundingCountriesData from "../../src/data/funding-countries.json";
 import {
-  Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone,
+  Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight, Bell, Check, CreditCard, Landmark, Smartphone, Flame,
   ChevronDown, CircleHelp, Globe2, LayoutDashboard, LockKeyhole,
   Menu, Plus, RefreshCw,
   Settings2, ShieldCheck, Sparkles, Wallet, WalletCards, X,
@@ -751,6 +751,7 @@ export default function Home() {
     { label: "Wallets", icon: Wallet, href: "/dashboard?section=wallets", key: "wallets" },
     { label: "Funding", icon: WalletCards, href: "/dashboard?section=funding", key: "funding" },
     { label: "Activity", icon: Activity, href: "/dashboard/activity", key: "activity" },
+    { label: "Firecrawl Intelligence", icon: Flame, href: "/intelligence", key: "intelligence" },
     { label: "Notifications", icon: Bell, href: "/notifications", key: "notifications" },
     { label: "Account details", icon: Wallet, href: "/dashboard/account-details", key: "account" },
     { label: "Settings", icon: Settings2, href: "/settings", key: "settings" },
