@@ -66,6 +66,9 @@ export default function Home() {
   const [amount, setAmount] = useState("0.1");
   const [sourceCurrency] = useState("USD");
   const [localCurrency, setLocalCurrency] = useState("NGN");
+  const [swapCurrency, setSwapCurrency] = useState("NGN");
+  const [accountBalances, setAccountBalances] = useState<Array<{ asset_code: string; network_code: string; account_type: string; balance: string | number }>>([]);
+  const [homeBalanceCurrency, setHomeBalanceCurrency] = useState("SOL");
   const [swapAmount, setSwapAmount] = useState("0.1");
   const [swapPreviewed, setSwapPreviewed] = useState(false);
   const [solUsdRate, setSolUsdRate] = useState<number | null>(null);
@@ -120,6 +123,9 @@ export default function Home() {
         setBalanceSource(data.balanceSource ?? null);
 
         const rows = Array.isArray(data.balances) ? data.balances : [];
+        setAccountBalances(rows);
+        const fundedAssets = rows.filter((row: { account_type?: string; balance?: string | number }) => ["available", "spendable"].includes((row.account_type ?? "").toLowerCase()) && Number(row.balance ?? 0) > 0);
+        if (fundedAssets.length && !fundedAssets.some((row: { asset_code?: string }) => row.asset_code?.toUpperCase() === homeBalanceCurrency)) setHomeBalanceCurrency(fundedAssets[0].asset_code.toUpperCase());
         const total = rows.reduce((sum: number, row: { asset_code?: string; network_code?: string; account_type?: string; balance?: string | number }) => {
           const isSol = row.asset_code?.toUpperCase() === "SOL" && row.network_code?.toLowerCase() === "solana";
           const isAvailable = ["available", "spendable"].includes((row.account_type ?? "").toLowerCase());
@@ -249,12 +255,12 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/market/sol-price?currency=" + encodeURIComponent(localCurrency), { cache: "no-store" })
+    fetch("/api/market/sol-price?currency=" + encodeURIComponent(swapCurrency), { cache: "no-store" })
       .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Rate unavailable"); return data; })
       .then((data) => { if (!active) return; setSolUsdRate(Number(data.usd)); setSolLocalRate(Number(data.local)); setSolRateUpdatedAt(data.updatedAt ?? null); })
       .catch(() => { if (active) { setSolUsdRate(null); setSolLocalRate(null); setSolRateUpdatedAt(null); } });
     return () => { active = false; };
-  }, [localCurrency]);
+  }, [swapCurrency]);
 
   async function loadFundingHistory() {
     setFundingHistoryLoading(true);
@@ -598,7 +604,7 @@ export default function Home() {
 
           <section className="metrics-grid home-balance-grid">
             <article className="metric-card balance-metric-card"><div className="metric-top"><span>Available SOL</span><Wallet size={17} /></div><strong>{balanceLoading ? "Loading…" : availableSol === null ? "— SOL" : `${availableSol.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })} SOL`}</strong><small>{balanceError ? "Balance could not be verified · refresh to retry" : balanceSource === "solana_devnet" ? "Live wallet balance · Solana Devnet test network" : "Verified available balance · posted ledger funds only"}</small><div className="metric-line purple-line" /></article>
-            <article className="metric-card balance-metric-card local-currency-balance-card"><div className="metric-top"><span>Available value · {localCurrency}</span><Globe2 size={17} /></div><strong>{availableSol === null || solLocalRate === null ? "—" : "≈ " + new Intl.NumberFormat("en-NG", { style: "currency", currency: localCurrency, maximumFractionDigits: 2 }).format(availableSol * solLocalRate)}</strong><small>{availableSol === null ? "Waiting for a verified SOL balance" : solLocalRate === null ? "Live conversion rate unavailable" : "Estimated value of your available SOL" + (solRateUpdatedAt ? " · rate updated " + new Date(solRateUpdatedAt).toLocaleTimeString() : " · indicative live market rate")}</small><div className="metric-line cyan-line" /></article>
+            <article className="metric-card balance-metric-card local-currency-balance-card"><div className="metric-top"><span>Available balance</span><select className="home-balance-currency-select" aria-label="Choose a funded currency to view" value={homeBalanceCurrency} onChange={(event) => setHomeBalanceCurrency(event.target.value)}>{Array.from(new Set(accountBalances.filter((row) => ["available", "spendable"].includes(row.account_type.toLowerCase()) && Number(row.balance) > 0).map((row) => row.asset_code.toUpperCase()))).map((asset) => <option key={asset} value={asset}>{asset}</option>)}{!accountBalances.some((row) => ["available", "spendable"].includes(row.account_type.toLowerCase()) && Number(row.balance) > 0) ? <option value="SOL">SOL</option> : null}</select></div><strong>{balanceLoading || balanceError ? "—" : (accountBalances.filter((row) => row.asset_code.toUpperCase() === homeBalanceCurrency && ["available", "spendable"].includes(row.account_type.toLowerCase())).reduce((sum, row) => sum + Number(row.balance || 0), 0)).toLocaleString("en-US", { maximumFractionDigits: 8 }) + " " + homeBalanceCurrency}</strong><small>{balanceError ? "Balance could not be verified" : "Only available funds are shown · select another funded currency"}</small><div className="metric-line cyan-line" /></article>
           </section>
           <section className="home-shortcuts" aria-label="Payment shortcuts">
             <a className="metric-card home-shortcut" href="#payment"><span>Send</span><ArrowUpRight size={17} /><small>Start a payment</small></a>
@@ -626,22 +632,22 @@ export default function Home() {
               <article className="metric-card swap-asset-card">
                 <div className="metric-top"><span>FROM · YOUR WALLET</span><Wallet size={17} /></div>
                 <div className="swap-asset-heading"><strong>SOL</strong><span>Solana</span></div>
-                <label className="field-label" htmlFor="swap-sol-amount">AMOUNT TO CONVERT</label>
+                <div className="swap-currency-select-wrap swap-source-currency"><label className="field-label" htmlFor="swap-receive-currency">RECEIVE CURRENCY</label><select id="swap-receive-currency" aria-label="Choose currency to receive" value={swapCurrency} onChange={(event) => { setSwapCurrency(event.target.value); setSwapPreviewed(false); }}><option value="NGN">🇳🇬 NGN · Nigerian naira</option><option value="USD">🇺🇸 USD · US dollar</option><option value="EUR">🇪🇺 EUR · Euro</option><option value="GBP">🇬🇧 GBP · British pound</option><option value="GHS">🇬🇭 GHS · Ghanaian cedi</option><option value="KES">🇰🇪 KES · Kenyan shilling</option><option value="CHF">🇨🇭 CHF · Swiss franc</option><option value="CAD">🇨🇦 CAD · Canadian dollar</option><option value="AUD">🇦🇺 AUD · Australian dollar</option><option value="ZAR">🇿🇦 ZAR · South African rand</option></select></div><label className="field-label" htmlFor="swap-sol-amount">AMOUNT TO CONVERT</label>
                 <div className="swap-amount-input"><input id="swap-sol-amount" type="number" min="0.000001" step="0.000001" value={swapAmount} onChange={(event) => { setSwapAmount(event.target.value); setSwapPreviewed(false); }} placeholder="0.00" /><span>SOL</span></div>
                 <small className="swap-balance-line">Available SOL: {availableSol === null ? "Balance unavailable" : availableSol.toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL"}</small>
               </article>
               <article className="metric-card swap-asset-card swap-receive-card">
                 <div className="metric-top"><span>TO · SELECT CURRENCY</span><Globe2 size={17} /></div>
-                <div className="swap-currency-select-wrap"><select aria-label="Choose currency to receive" value={localCurrency} onChange={(event) => { setLocalCurrency(event.target.value); setSwapPreviewed(false); }}><option value="NGN">🇳🇬 NGN · Nigerian naira</option><option value="USD">🇺🇸 USD · US dollar</option><option value="EUR">🇪🇺 EUR · Euro</option><option value="GBP">🇬🇧 GBP · British pound</option><option value="GHS">🇬🇭 GHS · Ghanaian cedi</option><option value="KES">🇰🇪 KES · Kenyan shilling</option><option value="CHF">🇨🇭 CHF · Swiss franc</option><option value="CAD">🇨🇦 CAD · Canadian dollar</option><option value="AUD">🇦🇺 AUD · Australian dollar</option><option value="ZAR">🇿🇦 ZAR · South African rand</option></select><ChevronDown size={15} /></div>
+                
                 <span className="swap-output-label">ESTIMATED RECEIVE</span>
-                <strong className="swap-output-value">{solLocalRate !== null && Number(swapAmount) > 0 && Number.isFinite(Number(swapAmount)) ? money(Number(swapAmount) * solLocalRate, localCurrency) : "—"}</strong>
-                <small className="swap-balance-line">{solLocalRate === null ? "Live conversion estimate unavailable" : "Indicative rate · " + money(solLocalRate, localCurrency) + " per SOL"}</small>
-                <small className="swap-balance-line">Available {localCurrency} balance: 0.00 · No completed swaps yet</small><small className="swap-balance-line">This is a preview only. No fiat balance is credited until live swapping is enabled.</small>
+                <strong className="swap-output-value">{solLocalRate !== null && Number(swapAmount) > 0 && Number.isFinite(Number(swapAmount)) ? money(Number(swapAmount) * solLocalRate, swapCurrency) : "—"}</strong>
+                <small className="swap-balance-line">{solLocalRate === null ? "Live conversion estimate unavailable" : "Indicative rate · " + money(solLocalRate, swapCurrency) + " per SOL"}</small>
+                <small className="swap-balance-line">Available {swapCurrency} balance: 0.00 · No completed swaps yet</small><small className="swap-balance-line">This is a preview only. No fiat balance is credited until live swapping is enabled.</small>
               </article>
             </div>
             <div className="swap-preview-actions">
               <button type="button" className="primary-action" onClick={() => setSwapPreviewed(true)} disabled={!swapAmount || !Number.isFinite(Number(swapAmount)) || Number(swapAmount) <= 0 || availableSol === null || Number(swapAmount) > availableSol || solLocalRate === null}>Preview conversion <ArrowLeftRight size={15} /></button>
-              {swapPreviewed ? <span className="swap-preview-note">{Number(swapAmount) > 0 ? "Preview ready: " + Number(swapAmount).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL ≈ " + money(Number(swapAmount) * (solLocalRate ?? 0), localCurrency) : "Enter a valid SOL amount."} · Preview only, no funds moved.</span> : <span className="swap-preview-note">Choose an amount and currency to preview. Swapping is not live yet.</span>}
+              {swapPreviewed ? <span className="swap-preview-note">{Number(swapAmount) > 0 ? "Preview ready: " + Number(swapAmount).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL ≈ " + money(Number(swapAmount) * (solLocalRate ?? 0), swapCurrency) : "Enter a valid SOL amount."} · Preview only, no funds moved.</span> : <span className="swap-preview-note">Choose an amount and currency to preview. Swapping is not live yet.</span>}
             </div>
             <div className="funding-route-status">
               <div className="funding-route-status-icon"><ShieldCheck size={17} /></div>
