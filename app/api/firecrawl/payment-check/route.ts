@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!/^[A-Za-z0-9 -]{4,34}$/.test(accountNumber)) return NextResponse.json({ error: "Enter a valid account number format (4–34 letters or digits)." }, { status: 400 });
 
   let bankListed = false;
-  let sourceUrl = "https://github.com/AbYT101/Global-bank-data";
+  const sourceUrl = "https://github.com/AbYT101/Global-bank-data";
   try {
     const directoryResponse = await fetch("https://raw.githubusercontent.com/AbYT101/Global-bank-data/main/data/" + country + ".json", {
       cache: "no-store", signal: AbortSignal.timeout(10000),
