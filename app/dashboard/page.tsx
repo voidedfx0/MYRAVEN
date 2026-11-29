@@ -720,7 +720,7 @@ export default function Home() {
     { label: "Notifications", icon: Bell, href: "/notifications", key: "notifications" },
     { label: "Account details", icon: Wallet, href: "/dashboard/account-details", key: "account" },
     { label: "Settings", icon: Settings2, href: "/settings", key: "settings" },
-    { label: "USSD preview", icon: Smartphone, href: "/dashboard?section=ussd", key: "ussd" },
+    { label: "USSD", icon: Smartphone, href: "/dashboard?section=ussd", key: "ussd" },
   ];
 
   return (
@@ -773,7 +773,7 @@ export default function Home() {
         <div className="workspace-card"><span className="workspace-avatar">M</span><span><b>Personal workspace</b><small>MYRAVEN account</small></span><span className="online-dot" /></div>
         <div className="nav-caption">MYRAVEN</div>
         <nav className="side-nav">
-          {nav.map(({ label, icon: Icon, href, key }) => <a className={activeSection === key ? "active" : ""} href={href} key={key}><Icon size={17} />{label}</a>)}
+          {nav.map(({ label, icon: Icon, href, key }) => <a className={activeSection === key ? "active" : ""} href={href} key={key}><Icon size={17} />{label}{key === "ussd" ? <small className="nav-soon">SOON</small> : null}</a>)}
         </nav>
         <ServiceMenu />
         <div className="sidebar-bottom">
@@ -1081,7 +1081,7 @@ export default function Home() {
 
           {activeSection === "overview" ? <section className="panel activity-panel" id="activity"><div className="mini-panel-heading"><span className="panel-kicker">LATEST ACTIVITY</span><a href="/dashboard/activity">View all activity <ArrowUpRight size={13} /></a></div><div className="demo-activity-list">{(() => { const seen = new Set<string>(); const rows = [...activities, ...recentActivity].filter((item) => Boolean(item.category)).filter((item) => { if (seen.has(item.id)) return false; seen.add(item.id); return true; }).slice(0, 2); return rows.length ? rows.map((item) => <div className="demo-activity-item" key={item.id}><span className="activity-mark"><ArrowLeftRight size={14} /></span><span className="activity-description"><b>{item.title}</b><small>{item.detail} · {item.time}</small></span><span className="activity-amount"><b>{item.amount}</b><small>{item.status}</small>{item.id === "scheduled-" + transferRequestId && sendWindowActive ? <button className="cancel-review" type="button" onClick={cancelScheduledSend}>Cancel</button> : null}</span></div>) : <div className="activity-empty"><Activity size={17} /><span><b>No activity yet</b><small>Your confirmed transfers and funding records will appear here.</small></span></div>; })()}</div></section> : null}
 
-          {activeSection === "ussd" ? <section className="panel funding-hub-panel ussd-preview-panel" id="ussd"><div className="panel-heading"><div><span className="panel-kicker">USSD · PREVIEW ONLY</span><h2>Explore a USSD payment flow</h2><p>Try the interaction preview. It does not contact a telecom provider, bank or wallet.</p></div><span className="read-only-tag">NO LIVE ACTION</span></div><div className="funding-checkout-controls"><label className="funding-country-field"><span className="field-label">PHONE NUMBER</span><input value={ussdPhone} onChange={(event) => setUssdPhone(event.target.value)} placeholder="+234 800 000 0000" /></label><label className="funding-country-field"><span className="field-label">AMOUNT · DEMO USD</span><input type="number" min="1" value={ussdAmount} onChange={(event) => setUssdAmount(event.target.value)} /></label><button type="button" className="primary-action" onClick={simulateUssd}><Smartphone size={16} /> Preview USSD request</button></div>{ussdResult ? <p className="funding-disclaimer" role="status">{ussdResult}</p> : null}</section> : null}
+          {activeSection === "ussd" ? <section className="panel funding-hub-panel ussd-preview-panel" id="ussd"><div className="panel-heading"><div><span className="panel-kicker">USSD · COMING SOON</span><h2>USSD payments are coming soon</h2><p>We are preparing a secure USSD experience so customers can access MYRAVEN payment services without relying on mobile data.</p></div><span className="read-only-tag">COMING SOON</span></div><div className="funding-disclaimer">This feature is not available yet. No phone, bank, telecom or wallet transaction can be initiated from this section.</div></section> : null}
 
           <footer className="app-footer"><span>© {new Date().getFullYear()} MYRAVEN</span><span>Money moves. Intelligence connects.</span><span>TEST MODE · SOLANA DEVNET ONLY</span></footer>
         </div>
