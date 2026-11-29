@@ -50,11 +50,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: typeof payload?.error === "string" ? payload.error : "Firecrawl research could not be completed." }, { status: response.status >= 500 ? 502 : 400 });
     }
     const raw = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.web) ? payload.data.web : [];
-    const results = raw.slice(0, 6).map((item: Record<string, unknown>) => ({
-      title: String(item.title ?? item.metadata && (item.metadata as Record<string, unknown>).title ?? "Source").slice(0, 240),
-      url: String(item.url ?? item.link ?? ""),
-      description: String(item.description ?? item.snippet ?? item.metadata && (item.metadata as Record<string, unknown>).description ?? "").slice(0, 700),
-    })).filter((item: { url: string }) => {
+    const results = raw.slice(0, 6).map((item: Record<string, unknown>) => {
+      const metadata = typeof item.metadata === "object" && item.metadata !== null
+        ? item.metadata as Record<string, unknown> : {};
+      return {
+        title: String(item.title ?? metadata.title ?? "Source").slice(0, 240),
+        url: String(item.url ?? item.link ?? ""),
+        description: String(item.description ?? item.snippet ?? metadata.description ?? "").slice(0, 700),
+      };
+    }).filter((item: { url: string }) => {
       try { const url = new URL(item.url); return url.protocol === "https:"; } catch { return false; }
     });
     return NextResponse.json({
