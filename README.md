@@ -56,6 +56,35 @@ Solana is the only blockchain network in the project's current Web3 scope. Its f
 
 The distinction matters: Solana is the intended technical foundation, but this preview does not currently execute live Solana transfers.
 
+## Pilot and adoption strategy
+
+The first validation corridor is Nigeria. The initial audience is deliberately narrow: freelancers and independent professionals receiving cross-border income, small businesses paying or collecting across borders, and merchants who need clearer visibility into funding and settlement stages.
+
+The adoption path is staged rather than assuming nationwide coverage:
+
+1. **Observe the real workflow:** interview a small group of Nigerian freelancers and small businesses about how they currently receive, convert and track cross-border money.
+2. **Validate the interface before moving funds:** test onboarding, local-currency visibility, recipient details, quote clarity and payment-status explanations with non-production data.
+3. **Choose one regulated corridor:** select a licensed provider for a specific Nigeria-related funding or payout route, confirm its supported currencies and eligibility, and document fees, limits and settlement times.
+4. **Run a controlled pilot:** only after provider approval, compliance checks, verified webhooks, reconciliation and support procedures are in place.
+5. **Expand from evidence:** add corridors only when provider coverage and observed user demand justify them.
+
+No user count, partnership, adoption result or customer testimonial is claimed at this stage. Those will be published only after they have been independently substantiated.
+
+## Demo and judging walkthrough
+
+The current product demonstration is a 2-minute-23-second recording of the genuine interface. The clearest viewing sequence is:
+
+1. **Home:** establish the MYRAVEN proposition and Nigeria-first use case.
+2. **Dashboard:** show the unified account view and local-currency context.
+3. **Payments:** explain the intended cross-border payment journey and distinguish illustrative route information from executable payouts.
+4. **Activity:** show how recorded stages and statuses are presented without turning pending records into success.
+5. **Intelligence:** demonstrate the research surface and explain that public-web research is informational, not bank-account verification.
+6. **Funding:** show the funding experience while stating plainly that production payment rails are not connected.
+
+**Short pitch:** MYRAVEN is a Nigeria-first financial-platform prototype designed to make cross-border money movement easier to understand. It brings wallet context, funding journeys, local-currency information, payment activity and financial research into one experience, with Solana as the project's Web3 foundation. The current release demonstrates the interface and a user-approved Solana Devnet wallet-signing proof; it does not move real money.
+
+For judging, the most important distinction is between what is demonstrated today and what requires regulated providers: the app, account/data foundation and Devnet signing proof are implemented; real deposits, FX execution, bank payouts and mainnet settlement are not live.
+
 ## Architecture
 
 - **Next.js and TypeScript** power the web application and API routes.
