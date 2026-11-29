@@ -565,11 +565,11 @@ export default function Home() {
                   const parsed = interpretPayAiRequest(payAiPrompt);
                   const updates: string[] = [];
                   if (parsed.amount && Number.isFinite(parsed.amount) && parsed.amount > 0) { setAmount(String(parsed.amount)); updates.push("amount"); }
-                  if (parsed.currency && ["USD","EUR","GBP","NGN","KES","GHS","CHF"].includes(parsed.currency)) { setSourceCurrency(parsed.currency); updates.push("your currency"); }
+                  if (parsed.currency) updates.push("amount must be entered as SOL");
                   if (parsed.destinationCurrency) { setDestinationCurrency(parsed.destinationCurrency); updates.push("recipient currency"); }
                   if (parsed.destination) setDestination(parsed.destination);
                   if (parsed.recipient) { setRecipientReference(parsed.recipient); updates.push("recipient reference"); }
-                  setPayAiMessage(updates.length ? "Prepared " + updates.join(", ") + ". Check every detail below, then calculate a route. This assistant preview does not identify or contact a real recipient." : "I couldn’t confidently identify the amount or currencies. Include an amount and currency, for example: “Send 100 CHF to Daniel in Nigeria, paid out in NGN.”");
+                  setPayAiMessage(updates.length ? "Prepared " + updates.join(", ") + ". Check every detail below, then calculate a route. This assistant preview does not identify or contact a real recipient." : "I couldn’t confidently identify the amount or currencies. Include an amount and currency, for example: “Send 0.1 SOL to Daniel in Nigeria, paid out in NGN.”");
                 }}>Prepare transfer <ArrowUpRight size={13} /></button>
                 {payAiMessage ? <div className="pay-ai-feedback">{payAiMessage}</div> : null}
                 <small className="pay-ai-disclaimer">Assisted form parsing only. Live AI, recipient lookup and payment execution are not connected yet.</small>
