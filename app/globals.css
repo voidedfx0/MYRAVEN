@@ -585,3 +585,9 @@ body{font-family:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-seri
 .swap-source-currency{margin:0 0 13px}
 .swap-source-currency select{width:100%;height:39px;appearance:none;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#171b28;color:#eef0f6;font-size:11px;font-weight:650;outline:none}
 .swap-receive-card .metric-top{margin-bottom:24px}
+
+.home-sol-source-toggle{display:inline-flex;align-items:center;gap:3px;margin:8px 0 10px;padding:3px;border:1px solid rgba(155,123,255,.2);border-radius:8px;background:rgba(10,12,19,.58);max-width:100%}
+.home-sol-source-toggle button{border:0;border-radius:5px;background:transparent;color:#9299aa;padding:6px 9px;font-size:9px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .18s,color .18s}
+.home-sol-source-toggle button.active{background:rgba(155,123,255,.2);color:#d9ceff;box-shadow:inset 0 0 0 1px rgba(155,123,255,.18)}
+.home-sol-source-toggle button:focus-visible{outline:2px solid #a995f5;outline-offset:2px}
+@media(max-width:420px){.home-sol-source-toggle{gap:2px}.home-sol-source-toggle button{padding:6px 7px;font-size:8px}}
