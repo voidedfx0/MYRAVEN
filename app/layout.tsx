@@ -3,6 +3,7 @@ import "./globals.css";
 import NotificationListener from "@/components/notification-listener";
 import GlobalBackButton from "@/components/global-back-button";
 import GlobalMenuButton from "@/components/global-menu-button";
+import FirecrawlAssistant from "@/components/firecrawl-assistant";
 
 export const metadata: Metadata = {
   title: "MYRAVEN — Money moves. Intelligence connects.",
@@ -22,6 +23,7 @@ export default function RootLayout({
         <NotificationListener />
         <GlobalBackButton />
         <GlobalMenuButton />
+        <FirecrawlAssistant />
       </body>
     </html>
   );
