@@ -347,11 +347,6 @@ export default function Home() {
     const reference = recipientReference.trim();
     setRecipientProfile(null);
     setRecipientLookupStatus("");
-    if (!reference) {
-      setRecipientLookupStatus("Enter a recipient identifier first.");
-      return;
-    }
-
     if (recipientType === "local-bank") {
       if (!recipientBank) { setRecipientLookupStatus("Choose the recipient's country and bank first."); return; }
       if (!recipientBankAccount.trim()) { setRecipientLookupStatus("Enter the recipient's bank account number."); return; }
@@ -369,6 +364,11 @@ export default function Home() {
       } catch (error) {
         setRecipientLookupStatus(error instanceof Error ? error.message : "Bank account verification failed.");
       } finally { setRecipientLookupLoading(false); }
+      return;
+    }
+
+    if (!reference) {
+      setRecipientLookupStatus("Enter a recipient identifier first.");
       return;
     }
 
