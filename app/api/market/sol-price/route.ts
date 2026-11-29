@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const supported = new Set(["NGN", "GHS", "KES", "USD"]);
+const supported = new Set(["NGN", "GHS", "KES", "USD", "EUR", "GBP", "CHF", "CAD", "AUD", "ZAR"]);
 
 export async function GET(request: Request) {
   const currency = new URL(request.url).searchParams.get("currency")?.toUpperCase() ?? "NGN";
