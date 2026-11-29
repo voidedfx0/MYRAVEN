@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowUpRight,
-  Check, ChevronDown, CircleDollarSign, Clock3, CreditCard, Eye,
+  Activity, ArrowLeft, ArrowLeftRight, ArrowUpRight,
+  Check, ChevronDown, CircleDollarSign, Clock3, Eye,
   Globe2, LockKeyhole, MoreHorizontal, Plus, ShieldCheck, Sparkles,
   Wallet, WalletCards,
 } from "lucide-react";
