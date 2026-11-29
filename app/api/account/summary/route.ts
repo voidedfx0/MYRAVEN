@@ -13,6 +13,8 @@ type ActivityRow = {
   created_at: string;
   reference: string;
   counterparty: string;
+  fee?: string;
+  signature?: string;
   events?: Array<{ stage: string; description: string; created_at: string }>;
   progress?: Array<{ stage: string; state: string }>;
 };
@@ -74,7 +76,7 @@ export async function GET() {
   const paymentIntentIds = paymentIntents.map((intent) => intent.id);
   const [eventsResult, attemptsResult] = paymentIntentIds.length ? await Promise.all([
     supabase.from("payment_events")
-      .select("payment_intent_id,stage,description,created_at")
+      .select("payment_intent_id,stage,description,created_at,metadata")
       .in("payment_intent_id", paymentIntentIds)
       .order("created_at", { ascending: true }),
     supabase.from("payment_attempts")
@@ -113,9 +115,14 @@ export async function GET() {
     const amount = Number.isFinite(numericAmount)
       ? `${isSender ? "-" : "+"}${numericAmount.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${currency}`
       : "";
-    const events = paymentEvents
-      .filter((event) => event.payment_intent_id === intent.id)
+    const intentEvents = paymentEvents.filter((event) => event.payment_intent_id === intent.id);
+    const events = intentEvents
       .map((event) => ({ stage: titleCase(event.stage), description: event.description || titleCase(event.stage), created_at: event.created_at }));
+    const eventMetadata = intentEvents.map((event) => event.metadata);
+    const feeAmount = eventMetadata.map((metadata) => metadataValue(metadata, ["fee_amount", "feeAmount", "estimated_fee", "fee"])).find(Boolean);
+    const feeCurrency = eventMetadata.map((metadata) => metadataValue(metadata, ["fee_currency", "feeCurrency", "currency"])).find(Boolean);
+    const fee = feeAmount ? `${feeAmount} ${feeCurrency || intent.source_currency}` : undefined;
+    const signature = eventMetadata.map((metadata) => metadataValue(metadata, ["solana_signature", "transaction_signature", "tx_signature", "signature", "blockchain_signature"])).find(Boolean) || undefined;
     const attempts = paymentAttempts.filter((attempt) => attempt.payment_intent_id === intent.id);
     const latestAttempt = attempts[attempts.length - 1];
     const reference = `MRV-${intent.id.replace(/-/g, "").slice(-10).toUpperCase()}`;
@@ -140,6 +147,8 @@ export async function GET() {
       created_at: intent.created_at,
       reference: latestAttempt?.external_reference || reference,
       counterparty,
+      fee,
+      signature,
       events,
       progress,
     };
@@ -225,6 +234,8 @@ export async function GET() {
       created_at: deposit.created_at,
       reference,
       counterparty: "Your MYRAVEN wallet",
+      fee: metadataValue(deposit.metadata, ["fee_amount", "feeAmount", "fee"]) ? `${metadataValue(deposit.metadata, ["fee_amount", "feeAmount", "fee"])} ${metadataValue(deposit.metadata, ["fee_currency", "feeCurrency"]) || deposit.input_currency}` : undefined,
+      signature: deposit.blockchain_signature || undefined,
       progress: fundingProgress,
     };
     activity.push(row);
