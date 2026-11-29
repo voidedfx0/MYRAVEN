@@ -602,6 +602,7 @@ export default function Home() {
             <a className="metric-card home-shortcut" href="#payment"><span>Send</span><ArrowUpRight size={17} /><small>Start a payment</small></a>
             <a className="metric-card home-shortcut" href="#funding"><span>Add funds</span><Plus size={17} /><small>Fund your wallet</small></a>
             <a className="metric-card home-shortcut" href="#wallets"><span>Receive</span><ArrowDownLeft size={17} /><small>View receive wallet</small></a>
+            <a className="metric-card home-shortcut" href="#swap" onClick={() => setActiveSection("swap")}><span>Swap</span><ArrowLeftRight size={17} /><small>Convert and hold assets</small></a>
           </section>
           <section className="panel activity-panel home-recent-panel">
             <div className="mini-panel-heading"><span className="panel-kicker">RECENT ACTIVITY</span><a href="#activity">View all <ArrowUpRight size={13} /></a></div>
