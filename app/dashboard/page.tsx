@@ -66,6 +66,8 @@ export default function Home() {
   const [amount, setAmount] = useState("0.1");
   const [sourceCurrency] = useState("USD");
   const [localCurrency, setLocalCurrency] = useState("NGN");
+  const [swapAmount, setSwapAmount] = useState("0.1");
+  const [swapPreviewed, setSwapPreviewed] = useState(false);
   const [solUsdRate, setSolUsdRate] = useState<number | null>(null);
   const [solLocalRate, setSolLocalRate] = useState<number | null>(null);
   const [solRateUpdatedAt, setSolRateUpdatedAt] = useState<string | null>(null);
@@ -620,22 +622,26 @@ export default function Home() {
               </div>
               <span className="step-badge">COMING SOON</span>
             </div>
-            <div className="metrics-grid">
-              <article className="metric-card">
-                <div className="metric-top"><span>From</span><Wallet size={17} /></div>
-                <strong>SOL</strong>
-                <small>Start with your supported Solana balance.</small>
+            <div className="swap-converter-grid">
+              <article className="metric-card swap-asset-card">
+                <div className="metric-top"><span>FROM · YOUR WALLET</span><Wallet size={17} /></div>
+                <div className="swap-asset-heading"><strong>SOL</strong><span>Solana</span></div>
+                <label className="field-label" htmlFor="swap-sol-amount">AMOUNT TO CONVERT</label>
+                <div className="swap-amount-input"><input id="swap-sol-amount" type="number" min="0.000001" step="0.000001" value={swapAmount} onChange={(event) => { setSwapAmount(event.target.value); setSwapPreviewed(false); }} placeholder="0.00" /><span>SOL</span></div>
+                <small className="swap-balance-line">Available SOL: {availableSol === null ? "Balance unavailable" : availableSol.toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL"}</small>
               </article>
-              <article className="metric-card">
-                <div className="metric-top"><span>Convert to · Your preferred currency</span><ArrowLeftRight size={17} /></div>
-                <strong>NGN · USD · EUR · GBP</strong>
-                <small>Initial currencies: Nigerian naira, US dollar, euro, British pound, Ghanaian cedi, Kenyan shilling, Swiss franc, Canadian dollar, Australian dollar and South African rand. More currencies can be added later.</small>
+              <article className="metric-card swap-asset-card swap-receive-card">
+                <div className="metric-top"><span>TO · SELECT CURRENCY</span><Globe2 size={17} /></div>
+                <div className="swap-currency-select-wrap"><select aria-label="Choose currency to receive" value={localCurrency} onChange={(event) => { setLocalCurrency(event.target.value); setSwapPreviewed(false); }}><option value="NGN">🇳🇬 NGN · Nigerian naira</option><option value="USD">🇺🇸 USD · US dollar</option><option value="EUR">🇪🇺 EUR · Euro</option><option value="GBP">🇬🇧 GBP · British pound</option><option value="GHS">🇬🇭 GHS · Ghanaian cedi</option><option value="KES">🇰🇪 KES · Kenyan shilling</option><option value="CHF">🇨🇭 CHF · Swiss franc</option><option value="CAD">🇨🇦 CAD · Canadian dollar</option><option value="AUD">🇦🇺 AUD · Australian dollar</option><option value="ZAR">🇿🇦 ZAR · South African rand</option></select><ChevronDown size={15} /></div>
+                <span className="swap-output-label">ESTIMATED RECEIVE</span>
+                <strong className="swap-output-value">{solLocalRate !== null && Number(swapAmount) > 0 && Number.isFinite(Number(swapAmount)) ? money(Number(swapAmount) * solLocalRate, localCurrency) : "—"}</strong>
+                <small className="swap-balance-line">{solLocalRate === null ? "Live conversion estimate unavailable" : "Indicative rate · " + money(solLocalRate, localCurrency) + " per SOL"}</small>
+                <small className="swap-balance-line">Your fiat balance updates only after a real swap is enabled and completed.</small>
               </article>
-              <article className="metric-card">
-                <div className="metric-top"><span>Then</span><Landmark size={17} /></div>
-                <strong>Fiat cash-out</strong>
-                <small>Convert to a local bank payout where a compliant off-ramp is available.</small>
-              </article>
+            </div>
+            <div className="swap-preview-actions">
+              <button type="button" className="primary-action" onClick={() => setSwapPreviewed(true)} disabled={!swapAmount || !Number.isFinite(Number(swapAmount)) || Number(swapAmount) <= 0 || availableSol === null || Number(swapAmount) > availableSol || solLocalRate === null}>Preview conversion <ArrowLeftRight size={15} /></button>
+              {swapPreviewed ? <span className="swap-preview-note">{Number(swapAmount) > 0 ? "Preview ready: " + Number(swapAmount).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " SOL ≈ " + money(Number(swapAmount) * (solLocalRate ?? 0), localCurrency) : "Enter a valid SOL amount."} · Preview only, no funds moved.</span> : <span className="swap-preview-note">Choose an amount and currency to preview. Swapping is not live yet.</span>}
             </div>
             <div className="funding-route-status">
               <div className="funding-route-status-icon"><ShieldCheck size={17} /></div>
