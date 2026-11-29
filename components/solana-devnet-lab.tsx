@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { clusterApiUrl, Connection, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { clusterApiUrl, Connection, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { ArrowUpRight, CheckCircle2, ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react";
 
 type PhantomProvider = {
@@ -65,7 +65,19 @@ export default function SolanaDevnetLab({ connectedAddress }: Props) {
         throw new Error("The Devnet transaction was rejected by the network. Check the transaction details in Explorer.");
       }
       setConfirmed(true);
-      setMessage("Confirmed on Solana Devnet. This is a test-only self-transfer, not a MYRAVEN payment.");
+      setMessage("On-chain transaction confirmed. Saving its verified reference to your MYRAVEN Activity…");
+
+      const recordResponse = await fetch("/api/wallets/solana/devnet-proof", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signature: result.signature, walletAddress: address }),
+      });
+      const recordData = await recordResponse.json();
+      if (!recordResponse.ok) {
+        setMessage(`On-chain transaction confirmed, but its Activity record was not saved: ${recordData.error ?? "Please refresh and try again."}`);
+      } else {
+        setMessage("Confirmed on Solana Devnet and saved to your MYRAVEN Activity. This is a test-only self-transfer, not a payment.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The Devnet transaction could not be completed.");
     } finally {
