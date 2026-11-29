@@ -152,7 +152,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const validSections = ["home", "payment", "wallets", "activity", "markets", "ussd", "funding", "safety", "notifications"];
+    const validSections = ["home", "payment", "wallets", "activity", "swap", "markets", "ussd", "funding", "safety", "notifications"];
     const syncActiveSection = () => {
       const section = window.location.hash.replace(/^#/, "");
       setActiveSection(validSections.includes(section) ? section : "home");
@@ -501,12 +501,13 @@ export default function Home() {
     { label: "Payments", icon: ArrowLeftRight, id: "payment" },
     { label: "Wallets", icon: Wallet, id: "wallets" },
     { label: "Activity", icon: Activity, id: "activity" },
+    { label: "Swap · Coming Soon", icon: ArrowLeftRight, id: "swap" },
     { label: "Markets · Coming Soon", icon: Coins, id: "markets" },
     { label: "USSD · Coming Soon", icon: Globe2, id: "ussd" },
   ];
   const sectionLabels: Record<string, string> = {
     home: "Home", payment: "Payments", wallets: "Wallets",
-    activity: "Activity", markets: "Markets", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety", notifications: "Notifications",
+    activity: "Activity", swap: "Swap", markets: "Markets", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety", notifications: "Notifications",
   };
   const greetingName = displayName.trim().split(/\s+/)[0];
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "M";
@@ -607,6 +608,53 @@ export default function Home() {
             <div className="demo-activity-list">{activities.filter((item) => !item.id.startsWith("pending-funding-")).length ? activities.filter((item) => !item.id.startsWith("pending-funding-")).slice(0, 2).map((item) => <div className="demo-activity-item" key={item.id}><span className="activity-mark"><ArrowLeftRight size={14} /></span><span className="activity-description"><b>{item.title}</b><small>{item.detail} · {item.time}</small></span><span className="activity-amount"><b>{item.amount}</b><small>{item.status}</small></span></div>) : <div className="activity-empty"><Activity size={17} /><span><b>No activity yet</b><small>Verified deposits and real transaction events will appear here.</small></span></div>}</div>
           </section>
           </> : null}
+
+          {activeSection === "swap" ? (
+          <section className="panel activity-panel" id="swap">
+            <div className="panel-heading">
+              <div>
+                <span className="panel-kicker">ASSET CONVERSION · ROADMAP</span>
+                <h2>Swap and hold value</h2>
+                <p>Convert SOL into supported digital currencies such as USDC, hold your balance, and explore fiat cash-out routes when you need them.</p>
+              </div>
+              <span className="step-badge">COMING SOON</span>
+            </div>
+            <div className="metrics-grid">
+              <article className="metric-card">
+                <div className="metric-top"><span>From</span><Wallet size={17} /></div>
+                <strong>SOL</strong>
+                <small>Start with your supported Solana balance.</small>
+              </article>
+              <article className="metric-card">
+                <div className="metric-top"><span>Convert to</span><ArrowLeftRight size={17} /></div>
+                <strong>USDC</strong>
+                <small>Hold a dollar-denominated digital asset, subject to network and provider support.</small>
+              </article>
+              <article className="metric-card">
+                <div className="metric-top"><span>Then</span><Landmark size={17} /></div>
+                <strong>Fiat cash-out</strong>
+                <small>Convert to a local bank payout where a compliant off-ramp is available.</small>
+              </article>
+            </div>
+            <div className="funding-route-status">
+              <div className="funding-route-status-icon"><ShieldCheck size={17} /></div>
+              <div>
+                <span className="panel-kicker">TRANSPARENT FEES</span>
+                <b>See the full cost before approving a swap</b>
+                <p>Every future quote will show the estimated network fee, swap-provider fee and any exchange-rate spread separately, plus the amount you should receive. Fees will depend on the asset, network, liquidity and provider at the time. No fixed fee or live quote is being advertised yet.</p>
+              </div>
+              <span className="funding-provider-status">NOT LIVE</span>
+            </div>
+            <div className="funding-next-step">
+              <div>
+                <span className="panel-kicker">IMPORTANT DISTINCTION</span>
+                <b>Swapping is not the same as withdrawing fiat</b>
+                <p>Holding USDC keeps value in a digital asset; it does not create a bank balance. A separate verified off-ramp, identity checks and supported country corridor will be needed to pay out local currency.</p>
+              </div>
+              <span className="read-only-tag"><LockKeyhole size={11} /> NO LIVE SWAPS</span>
+            </div>
+          </section>
+          ) : null}
 
           {activeSection === "markets" ? (
           <section className="panel activity-panel" id="markets">
