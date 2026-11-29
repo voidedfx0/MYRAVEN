@@ -2,65 +2,130 @@
 
 **Money moves. Intelligence connects.**
 
-MYRAVEN is an intelligent global payment-orchestration platform built around **Solana as its only blockchain network**.
+MYRAVEN is a financial-platform prototype exploring how people and businesses can manage cross-border money movement, local payment options, currency information and digital assets through one connected experience.
 
-## Product architecture
+The product is being developed with a **Nigeria-first use case in mind**, while keeping its architecture adaptable to additional countries and payment corridors. The long-term goal is to reduce the friction of switching between disconnected services when funding, moving or understanding money across borders.
 
-- **Global funding:** compatible bank transfers, cards, local payment methods and supported crypto assets.
-- **Funding conversion:** fiat and supported crypto deposits are intended to convert through an approved on-ramp into a supported Solana asset selected by the user.
-- **Provider abstraction:** typed on-ramp contracts keep provider quotes, checkout sessions and signed webhook verification behind a provider adapter; no provider is registered yet.
-- **Funding readiness API:** `GET /api/funding/readiness` reports Solana assets and funding methods while keeping deposits disabled until a provider adapter is approved and configured.
-- **Solana deposit engine:** verifies supported on-chain deposits and confirmation status before crediting an account.
-- **Unified ledger:** records deposits, conversions, transfers, fees, holds and payout states with idempotency and audit events.
-- **Global currency engine:** produces timestamped, expiring executable quotes when connected to liquidity providers.
-- **SmartRoute:** ranks eligible payout routes by cost, speed, reliability and recipient preference.
-- **Wallet funding:** bank transfers, local payment methods, mobile money, cards and supported Solana assets, all within one Funding experience.
-- **Payment safety:** explicit user authorization, quote expiry, stage-aware recovery and duplicate-execution protection.
+> **Project status:** MYRAVEN is currently a product preview. It does not process real deposits, transfers, conversions or withdrawals. Demo balances, quotes, fees, route scores and activity are illustrative—not live financial data.
 
-## Unified wallet funding
+## Explore MYRAVEN
 
-All fiat and crypto wallet top-ups belong in one Funding page. The full 249-entry ISO country/territory and currency reference is in `src/data/funding-countries.json`. Funding page behavior, live method/bank eligibility, provider rules, and API design are documented in [Funding page](docs/funding-page.md). Country/currency metadata does not mean a funding method is live; only provider-confirmed methods may be offered.
+- **Live preview:** https://myraven.vercel.app
+- **Source code:** https://github.com/voidedfx0/MYRAVEN
+- **Product direction:** a unified experience for payments, funding, currency intelligence and Web3-enabled financial services.
 
-## Current repository state
+## The problem we're exploring
 
-The current dashboard is a product preview. Phantom connection, when available, verifies a public Solana address only. The Funding panel is currently a product preview and does not start a live fiat or crypto payment. The quote engine still produces illustrative simulation data. No live card processor, bank, fiat on-ramp, crypto exchange, payout provider, custody service, or Solana transaction execution is configured by this repository.
+For people and small businesses operating across borders, everyday money tasks can involve several separate providers: one for local banking, another for international payments, another for currency conversion, and yet another for digital assets. Understanding which route is available, what it costs and what stage a payment has reached can become unnecessarily complicated.
 
-**No real funds move in the current build.** Do not interpret demo balances, sample fees, estimated timings, route scores or example activity as live financial data.
+MYRAVEN is designed around a simpler experience: bring those journeys into one interface, make route and payment status easier to understand, and build the underlying records and controls needed for reliable financial operations.
 
-## Accounts and identity
+Our initial focus is users in Nigeria who may need to manage local and international financial activity, including freelancers, independent professionals, small businesses and cross-border merchants. This is a product focus, not a claim that live Nigerian banking or payout rails are already connected.
 
-- Supabase Auth is configured in the app for email/password, Google OAuth and phone OTP flows.
-- Sessions use cookie-based SSR via `@supabase/ssr` and Next.js 15 middleware.
-- A private-schema auth trigger creates each profile and assigns a unique `MRV-` MYRAVEN ID at account creation.
-- `/api/account/summary` returns only the signed-in user's profile, ledger-derived balances and recent activity under RLS.
-- Google OAuth requires the Google provider to be enabled in Supabase. Phone OTP requires an SMS provider and delivery configuration. The Supabase Auth Site URL and redirect allowlist must include the deployed MYRAVEN domain and `/auth/callback`.
-- Account access is currently preview-only. No payment, deposit, conversion or withdrawal function is enabled.
+## What the product is building
 
-## Supabase foundation
+- **Unified wallet experience:** a single place to understand funding, balances and account activity.
+- **Funding orchestration:** an architecture for presenting eligible funding methods by country, currency, provider and supported asset.
+- **SmartRoute:** a route-selection concept that can compare eligible payout options by cost, speed, reliability and recipient preference when live provider data is available.
+- **Currency intelligence:** timestamped, expiring quotes designed for connection to live liquidity and FX providers. Current quote output is illustrative.
+- **Payment lifecycle and safety:** explicit authorization, quote expiry, stage-aware recovery, idempotency and audit events in the planned payment flow.
+- **Intelligence Centre:** a dedicated research experience, including Firecrawl-backed public-web research when the server-side API key is configured. Research results are informational; they do not verify bank-account ownership, certify a provider or guarantee payment safety.
+- **Solana direction:** a planned digital-asset settlement foundation, with SOL and supported SPL assets subject to future provider, network and operational readiness.
 
-The connected Supabase project contains user profiles, business memberships, receiving preferences, tokenized payment-method references, payment intents and attempts, notifications, plus the Solana funding and ledger foundation:
+## Current implementation and honest status
 
-- `funding_deposits` tracks fiat/crypto source, selected Solana asset, provider references, on-chain signature, idempotency key and lifecycle status.
-- `payment_corridors` stores provider-, country-, currency-, method- and asset-specific funding/payout availability with expiry timestamps; the platform must check current corridor eligibility before offering a route.
-- `ledger_accounts`, `ledger_transactions` and `ledger_entries` provide a double-entry ledger data model.
-- Row-level security is enabled. Users can read only their own funding and ledger records; clients cannot write to these tables.
-- `post_ledger_transaction` is an invoker-rights database function granted only to `service_role`. It validates balanced entries per asset and uses idempotency to prevent duplicate postings.
+| Area | Current status |
+|---|---|
+| Web application | Deployed product preview |
+| Accounts | Supabase Auth flows for email/password, Google OAuth and phone OTP; provider configuration is required for each method |
+| MYRAVEN ID | Profile trigger assigns a unique `MRV-` identifier at account creation |
+| User data | Supabase-backed profile and ledger data model with row-level security |
+| Ledger foundation | Double-entry schema and server-side posting function with balance validation and idempotency |
+| Funding | Preview only; no live payment provider is registered |
+| Bank and payout rails | Not connected for real-money execution |
+| FX quotes and SmartRoute | Illustrative until live liquidity and payout providers are integrated |
+| Solana | Architecture direction and funding data model; no live Solana payment execution is enabled by this repository |
+| Intelligence Centre | Firecrawl-backed research endpoint is included; requires `FIRECRAWL_API_KEY` in the server environment |
 
-## Live integration requirements
+**No real funds move in the current build.** Connecting a wallet, where available, verifies a public Solana address only; it does not mean MYRAVEN can custody assets or execute a payment.
 
-Real-money functionality requires selected providers, approved accounts and credentials, supported country corridors, applicable licensing/compliance arrangements, security review, reconciliation and operational monitoring. Provider secrets must remain server-side. Client code must never receive custody keys, service-role keys or signing secrets.
+## Why Solana?
+
+Solana is the only blockchain network in the project's current Web3 scope. Its fast transaction-confirmation design and low-cost transaction model make it a candidate foundation for digital-asset settlement and payment experiences. The project still needs production-grade wallet and signing flows, provider integrations, security review, reconciliation and operational controls before any real-money Solana flow can be offered.
+
+The distinction matters: Solana is the intended technical foundation, but this preview does not currently execute live Solana transfers.
+
+## Architecture
+
+- **Next.js and TypeScript** power the web application and API routes.
+- **Supabase Auth** supports account sessions. Google OAuth and phone OTP depend on their respective provider settings.
+- **Supabase Postgres** stores profiles, business memberships, payment intents and attempts, funding records and ledger data.
+- **Row-level security (RLS)** restricts user access to their own records; clients cannot directly write to protected funding and ledger tables.
+- **Ledger posting** is handled by an invoker-rights database function granted to the server-side `service_role`. It validates balanced entries per asset and uses idempotency to prevent duplicate postings.
+- **Firecrawl** is used by server-side research routes. Private API credentials stay on the server and sensitive account numbers are not sent to the public-web research endpoint.
+
+### Funding and ledger data model
+
+The connected Supabase project includes:
+
+- `funding_deposits` for source, selected asset, provider references, on-chain signature, idempotency key and lifecycle status.
+- `payment_corridors` for provider-, country-, currency-, method- and asset-specific eligibility with expiry timestamps.
+- `ledger_accounts`, `ledger_transactions` and `ledger_entries` for the double-entry accounting foundation.
+- `post_ledger_transaction` for server-side balanced, idempotent ledger postings.
+
+The country and currency reference data in `src/data/funding-countries.json` is metadata only. It does not mean every listed country, bank or payment method is supported by a live provider.
+
+## Roadmap
+
+1. Validate the core funding and payment journeys with early users and document what is confusing or useful.
+2. Select regulated payment, on-ramp, FX and payout providers for an initial Nigeria-focused corridor.
+3. Connect provider-confirmed availability, executable quotes, verified webhooks and reconciliation.
+4. Complete security, compliance, fraud and operational reviews before enabling real-money functionality.
+5. Introduce and audit production Solana transaction flows only when wallet, signing, custody and provider responsibilities are clearly defined.
+6. Expand to additional corridors based on provider coverage and demonstrated user demand.
 
 ## Development
 
+### Requirements
+
+- Node.js compatible with the project's Next.js version
+- npm
+- A Supabase project for authentication and database-backed features
+
+### Run locally
+
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
+```
+
+Set the following environment variables in `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+FIRECRAWL_API_KEY=
+```
+
+The Firecrawl key is optional for local development unless you are testing the Intelligence Centre's research endpoints. Keep it server-side; never expose private keys or service-role credentials through `NEXT_PUBLIC_` variables.
+
+Useful checks:
+
+```bash
 npm run typecheck
 npm run build
 ```
 
-## Blockchain scope
+## Contributing and feedback
 
-- Solana mainnet / devnet as configured per environment
-- SOL and supported SPL assets, subject to token and provider allowlists
-- Solana is the only supported blockchain network in scope.
+MYRAVEN is an actively developing project. Feedback on onboarding, funding clarity, payment-status communication and cross-border use cases is especially useful. Please open an issue in the [GitHub repository](https://github.com/voidedfx0/MYRAVEN) with a clear description of the problem or suggestion.
+
+User research, adoption numbers, testimonials and provider partnerships will be added here only when they are real and can be substantiated.
+
+## Project scope
+
+- **Initial product focus:** Nigeria-first, with a path to additional supported corridors.
+- **Blockchain scope:** Solana only.
+- **Current release:** non-custodial product preview; no real-money movement.
+- **Long-term vision:** make financial services more connected, understandable and accessible for individuals and businesses.
