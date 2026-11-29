@@ -636,7 +636,7 @@ export default function Home() {
                 <span className="swap-output-label">ESTIMATED RECEIVE</span>
                 <strong className="swap-output-value">{solLocalRate !== null && Number(swapAmount) > 0 && Number.isFinite(Number(swapAmount)) ? money(Number(swapAmount) * solLocalRate, localCurrency) : "—"}</strong>
                 <small className="swap-balance-line">{solLocalRate === null ? "Live conversion estimate unavailable" : "Indicative rate · " + money(solLocalRate, localCurrency) + " per SOL"}</small>
-                <small className="swap-balance-line">Your fiat balance updates only after a real swap is enabled and completed.</small>
+                <small className="swap-balance-line">Available {localCurrency} balance: 0.00 · No completed swaps yet</small><small className="swap-balance-line">This is a preview only. No fiat balance is credited until live swapping is enabled.</small>
               </article>
             </div>
             <div className="swap-preview-actions">
