@@ -43,7 +43,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(25),
     supabase.from("funding_deposits")
-      .select("id,funding_method,provider_reference,input_amount,input_currency,target_asset,credited_output_amount,quoted_output_amount,status,blockchain_signature,created_at,metadata")
+      .select("id,funding_method,provider_reference,input_amount,input_currency,target_asset,credited_output_amount,quoted_output_amount,status,blockchain_signature,created_at,updated_at,metadata")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(15),
@@ -177,6 +177,33 @@ export async function GET() {
       : titleCase(deposit.status);
     const reference = deposit.provider_reference || `MRV-FUND-${deposit.id.replace(/-/g, "").slice(-8).toUpperCase()}`;
     const detail = `${titleCase(deposit.funding_method)} · ${deposit.input_currency} → ${deposit.target_asset}`;
+    const fundingEvents = [
+      {
+        stage: "Payment",
+        description: deposit.status === "awaiting_payment" || deposit.status === "created"
+          ? "Waiting for Flutterwave payment confirmation"
+          : deposit.status === "failed" ? "Flutterwave payment failed"
+          : "Fiat payment received and verified by the funding flow",
+        created_at: deposit.created_at,
+      },
+      {
+        stage: "Conversion",
+        description: deposit.status === "converting" ? "Fiat received · SOL conversion is pending"
+          : ["submitted_onchain", "confirming", "credited"].includes(deposit.status)
+            ? "Conversion submitted for Solana settlement"
+            : deposit.status === "failed" ? "Conversion did not complete"
+            : "Waiting for payment confirmation before conversion",
+        created_at: deposit.updated_at || deposit.created_at,
+      },
+      {
+        stage: "Wallet credit",
+        description: verifiedSettlement ? `${deposit.credited_output_amount} ${deposit.target_asset} confirmed in the Devnet wallet`
+          : deposit.status === "confirming" || deposit.status === "submitted_onchain"
+            ? "Waiting for on-chain confirmation"
+            : "Not credited yet · pending funds are not available to spend",
+        created_at: deposit.updated_at || deposit.created_at,
+      },
+    ];
     const row: ActivityRow = {
       id: `funding-${deposit.id}`,
       category: "fund",
@@ -187,6 +214,7 @@ export async function GET() {
       created_at: deposit.created_at,
       reference,
       counterparty: "Your MYRAVEN wallet",
+      events: fundingEvents,
     };
     activity.push(row);
     if (pendingFundingStatuses.has(deposit.status)) {
