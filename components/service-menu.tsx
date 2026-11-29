@@ -102,6 +102,7 @@ export default function ServiceMenu() {
             <pre>{scrapeResult.markdown}</pre>
             {scrapeResult.truncated ? <small className="mrv-firecrawl-truncated">Preview limited to 30,000 characters.</small> : null}
           </div> : null}
+          <a className="mrv-firecrawl-submit mrv-firecrawl-centre-link" href="/intelligence">Open full Intelligence Centre <ExternalLink size={14} /></a>
           <div className="mrv-firecrawl-foot">Firecrawl extracts website content; it does not verify exchange rates, approve providers or execute payments. MYRAVEN will validate financial data before using it in payment flows.</div>
         </section>
       </div> : null}
@@ -170,7 +171,7 @@ export default function ServiceMenu() {
         .mrv-firecrawl-result p{font-size:10px;color:#aeb4c3;line-height:1.6}
         .mrv-firecrawl-result pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#c5cbd8;font:10px/1.65 ui-monospace,SFMono-Regular,monospace}
         .mrv-firecrawl-truncated{color:#a78bfa;font-size:9px}
-        .mrv-firecrawl-foot{margin-top:16px;color:#7e8798;font-size:9px;line-height:1.65}
+        .mrv-firecrawl-centre-link{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;text-decoration:none}\n        .mrv-firecrawl-foot{margin-top:16px;color:#7e8798;font-size:9px;line-height:1.65}
         .mrv-firecrawl-spin{animation:mrv-firecrawl-rotate 1s linear infinite}
         @keyframes mrv-firecrawl-rotate{to{transform:rotate(360deg)}}
       `}</style>
