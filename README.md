@@ -4,7 +4,7 @@
 
 MYRAVEN is a financial-platform prototype exploring how people and businesses can manage cross-border money movement, local payment options, currency information and digital assets through one connected experience.
 
-The product is being developed with a **Nigeria-first use case in mind**, while keeping its architecture adaptable to additional countries and payment corridors. The long-term goal is to reduce the friction of switching between disconnected services when funding, moving or understanding money across borders.
+MYRAVEN is being built for a **global audience of individuals and businesses** managing money across borders. Nigeria is an important initial market and validation corridor—not the product's limit. The long-term goal is to reduce the friction of switching between disconnected services when funding, moving or understanding money across countries.
 
 > **Project status:** MYRAVEN is currently a product preview. It does not process real deposits, transfers, conversions or withdrawals. Demo balances, quotes, fees, route scores and activity are illustrative—not live financial data.
 
@@ -21,7 +21,7 @@ For people and small businesses operating across borders, everyday money tasks c
 
 MYRAVEN is designed around a simpler experience: bring those journeys into one interface, make route and payment status easier to understand, and build the underlying records and controls needed for reliable financial operations.
 
-Our initial focus is users in Nigeria who may need to manage local and international financial activity, including freelancers, independent professionals, small businesses and cross-border merchants. This is a product focus, not a claim that live Nigerian banking or payout rails are already connected.
+MYRAVEN is intended for people and businesses worldwide, including freelancers, independent professionals, small businesses and cross-border merchants. Nigeria is one early market for research and validation; the product direction is international and will expand corridor by corridor as regulated providers become available. This is not a claim that live Nigerian or international banking and payout rails are already connected.
 
 ## What the product is building
 
@@ -58,14 +58,14 @@ The distinction matters: Solana is the intended technical foundation, but this p
 
 ## Pilot and adoption strategy
 
-The first validation corridor is Nigeria. The initial audience is deliberately narrow: freelancers and independent professionals receiving cross-border income, small businesses paying or collecting across borders, and merchants who need clearer visibility into funding and settlement stages.
+The product is designed for worldwide use. Early validation can begin in Nigeria while research also considers the needs of freelancers, independent professionals, small businesses and cross-border merchants in other regions. Market availability will depend on country-specific provider coverage, regulation, currencies and eligibility.
 
-The adoption path is staged rather than assuming nationwide coverage:
+The global adoption path is staged rather than assuming worldwide service is already available:
 
-1. **Observe the real workflow:** interview a small group of Nigerian freelancers and small businesses about how they currently receive, convert and track cross-border money.
+1. **Observe real workflows:** interview freelancers, independent professionals and small businesses in Nigeria and other target markets about how they currently receive, convert and track cross-border money.
 2. **Validate the interface before moving funds:** test onboarding, local-currency visibility, recipient details, quote clarity and payment-status explanations with non-production data.
-3. **Choose one regulated corridor:** select a licensed provider for a specific Nigeria-related funding or payout route, confirm its supported currencies and eligibility, and document fees, limits and settlement times.
-4. **Run a controlled pilot:** only after provider approval, compliance checks, verified webhooks, reconciliation and support procedures are in place.
+3. **Choose an initial regulated corridor:** select a licensed provider for a specific country-to-country funding or payout route, confirm supported currencies and eligibility, and document fees, limits and settlement times.
+4. **Run a controlled pilot:** only after provider approval, local compliance checks, verified webhooks, reconciliation and support procedures are in place.
 5. **Expand from evidence:** add corridors only when provider coverage and observed user demand justify them.
 
 No user count, partnership, adoption result or customer testimonial is claimed at this stage. Those will be published only after they have been independently substantiated.
@@ -74,14 +74,14 @@ No user count, partnership, adoption result or customer testimonial is claimed a
 
 The current product demonstration is a 2-minute-23-second recording of the genuine interface. The clearest viewing sequence is:
 
-1. **Home:** establish the MYRAVEN proposition and Nigeria-first use case.
+1. **Home:** establish MYRAVEN's global cross-border proposition, with Nigeria as an initial validation market.
 2. **Dashboard:** show the unified account view and local-currency context.
 3. **Payments:** explain the intended cross-border payment journey and distinguish illustrative route information from executable payouts.
 4. **Activity:** show how recorded stages and statuses are presented without turning pending records into success.
 5. **Intelligence:** demonstrate the research surface and explain that public-web research is informational, not bank-account verification.
 6. **Funding:** show the funding experience while stating plainly that production payment rails are not connected.
 
-**Short pitch:** MYRAVEN is a Nigeria-first financial-platform prototype designed to make cross-border money movement easier to understand. It brings wallet context, funding journeys, local-currency information, payment activity and financial research into one experience, with Solana as the project's Web3 foundation. The current release demonstrates the interface and a user-approved Solana Devnet wallet-signing proof; it does not move real money.
+**Short pitch:** MYRAVEN is a global financial-platform prototype designed to make cross-border money movement easier to understand for individuals and businesses. Nigeria is an initial validation market, not the product's geographic limit. It brings wallet context, funding journeys, local-currency information, payment activity and financial research into one experience, with Solana as the project's Web3 foundation. The current release demonstrates the interface and a user-approved Solana Devnet wallet-signing proof; it does not move real money.
 
 For judging, the most important distinction is between what is demonstrated today and what requires regulated providers: the app, account/data foundation and Devnet signing proof are implemented; real deposits, FX execution, bank payouts and mainnet settlement are not live.
 
@@ -108,7 +108,7 @@ The country and currency reference data in `src/data/funding-countries.json` is 
 ## Roadmap
 
 1. Validate the core funding and payment journeys with early users and document what is confusing or useful.
-2. Select regulated payment, on-ramp, FX and payout providers for an initial Nigeria-focused corridor.
+2. Select regulated payment, on-ramp, FX and payout providers for initial corridors, beginning with markets where coverage, compliance and user demand are validated.
 3. Connect provider-confirmed availability, executable quotes, verified webhooks and reconciliation.
 4. Complete security, compliance, fraud and operational reviews before enabling real-money functionality.
 5. Introduce and audit production Solana transaction flows only when wallet, signing, custody and provider responsibilities are clearly defined.
@@ -155,7 +155,8 @@ User research, adoption numbers, testimonials and provider partnerships will be 
 
 ## Project scope
 
-- **Initial product focus:** Nigeria-first, with a path to additional supported corridors.
+- **Product ambition:** global individuals and businesses, with country-by-country rollout as regulated provider coverage and compliance allow.
+- **Initial validation market:** Nigeria, alongside research into additional international corridors.
 - **Blockchain scope:** Solana only.
 - **Current release:** non-custodial product preview; no real-money movement.
 - **Long-term vision:** make financial services more connected, understandable and accessible for individuals and businesses.
