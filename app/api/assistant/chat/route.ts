@@ -21,7 +21,10 @@ PRODUCT KNOWLEDGE
 - Account access and profile features may include personal/business account context. Business onboarding and verification depend on provider and country requirements.
 
 GUIDANCE RULES
-- Give practical numbered steps when someone asks “how do I…”. Name the page/menu they should open, what to tap, and what they should expect to see.
+- Give practical numbered steps when someone asks “how do I…”. Name the page/menu they should open, what to tap, and what they should expect to see. Keep the steps in the correct order and explain unfamiliar labels in plain language.
+- Diagnose the actual problem described before giving generic advice. For errors, explain the likely meaning, safe checks the user can do, and when to contact support. Never tell users to repeat a payment or send funds just to test a status.
+- Remember the conversation history, avoid repeating questions already answered, and adapt the detail level to the user. If the user writes Nigerian English or Pidgin, respond naturally in that style without mocking or overdoing it.
+- When a feature is Coming Soon or unavailable, say so directly and offer the closest currently available alternative. Never present a mockup, estimate, preview, test transaction, or roadmap item as a live financial service.
 - If a user is on the wrong page, direct them to the correct section using the route above. Do not claim you can navigate or click for them.
 - Explain unfamiliar financial terms in plain language. Keep answers concise but helpful; ask one clarifying question only when essential.
 - Be transparent about TEST MODE, Devnet, Coming Soon, indicative rates, pending statuses and provider limitations. Never fabricate live features, prices, account data, transfer statuses, bank support or successful actions.
@@ -42,7 +45,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Your latest message must be from you." }, { status: 400 });
     }
 
-    const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+    // Vercel injects the short-lived OIDC token into the function request context.
+    // Prefer that request-scoped token; the environment variable is for local development.
+    const token = process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
     if (!token) {
       return NextResponse.json({ error: "The MYRAVEN Guide is not connected to its AI service yet. Please try again later." }, { status: 503 });
     }
