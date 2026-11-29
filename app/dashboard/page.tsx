@@ -17,7 +17,9 @@ type Quote = {
   recipientAmount: number; score: number; reasons: string[]; simulated: true;
 };
 type WalletConnection = { network: "Solana"; address: string; name: string };
-type DemoActivity = { id: string; title: string; detail: string; amount: string; status: string; time: string };
+type ActivityCategory = "sent" | "received" | "fund" | "pending";
+type DemoActivity = { id: string; category: ActivityCategory; title: string; detail: string; amount: string; status: string; time: string; created_at: string; reference: string; counterparty: string; events?: Array<{ stage: string; description: string; created_at: string }> };
+type RecipientBank = { id?: number; code: string; name: string };
 type RecipientProfile = { myravenId: string; displayName: string | null; countryCode: string | null };
 
 declare global {
@@ -123,12 +125,8 @@ export default function Home() {
         }
 
         const rowsOfActivity = Array.isArray(data.activity) ? data.activity : [];
-        setActivities(rowsOfActivity.map((item: { id: string; title: string; detail: string; amount: string; status: string; created_at: string }) => ({
-          id: item.id,
-          title: item.title,
-          detail: item.detail,
-          amount: item.amount,
-          status: item.status,
+        setActivities(rowsOfActivity.map((item: Omit<DemoActivity, "time">) => ({
+          ...item,
           time: item.created_at ? new Date(item.created_at).toLocaleString() : "",
         })));
       } catch {
@@ -156,6 +154,24 @@ export default function Home() {
   }, []);
 
 
+  useEffect(() => {
+    if (recipientType !== "local-bank") return;
+    let active = true;
+    setRecipientBankOptions([]);
+    setRecipientBank("");
+    setRecipientBankName("");
+    setBankDirectoryLoading(true);
+    fetch(`/api/recipients/banks?country=${encodeURIComponent(recipientCountry)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Bank directory unavailable.");
+        if (active) setRecipientBankOptions(Array.isArray(data.banks) ? data.banks : []);
+      })
+      .catch((error) => { if (active) setRecipientLookupStatus(error instanceof Error ? error.message : "Bank directory unavailable."); })
+      .finally(() => { if (active) setBankDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [recipientType, recipientCountry]);
+
   const [walletMessage, setWalletMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedRoute, setSelectedRoute] = useState("");
@@ -169,15 +185,26 @@ export default function Home() {
   const [recipientCountry, setRecipientCountry] = useState("NG");
   const [recipientBank, setRecipientBank] = useState("");
   const [recipientBankAccount, setRecipientBankAccount] = useState("");
+  const [recipientBankOptions, setRecipientBankOptions] = useState<RecipientBank[]>([]);
+  const [bankDirectoryLoading, setBankDirectoryLoading] = useState(false);
+  const [recipientBankName, setRecipientBankName] = useState("");
   const [recipientProfile, setRecipientProfile] = useState<RecipientProfile | null>(null);
   const [recipientLookupStatus, setRecipientLookupStatus] = useState("");
   const [recipientLookupLoading, setRecipientLookupLoading] = useState(false);
   const [activities, setActivities] = useState<DemoActivity[]>([]);
+  const [activityFilter, setActivityFilter] = useState<ActivityCategory>("sent");
   const [ussdPhone, setUssdPhone] = useState("");
   const [ussdAmount, setUssdAmount] = useState("25");
   const [ussdResult, setUssdResult] = useState("");
 
   const bestQuote = useMemo(() => quotes.find((quote) => quote.id === selectedRoute) ?? quotes[0], [quotes, selectedRoute]);
+  const filteredActivities = useMemo(() => activities.filter((item) => item.category === activityFilter), [activities, activityFilter]);
+  const activityCounts = useMemo(() => ({
+    sent: activities.filter((item) => item.category === "sent").length,
+    received: activities.filter((item) => item.category === "received").length,
+    fund: activities.filter((item) => item.category === "fund").length,
+    pending: activities.filter((item) => item.category === "pending").length,
+  }), [activities]);
 
   async function loadFundingHistory() {
     setFundingHistoryLoading(true);
@@ -326,7 +353,22 @@ export default function Home() {
     }
 
     if (recipientType === "local-bank") {
-      setRecipientLookupStatus("Bank directory and account-name verification require a connected payout provider. No bank has been selected or verified yet.");
+      if (!recipientBank) { setRecipientLookupStatus("Choose the recipient's country and bank first."); return; }
+      if (!recipientBankAccount.trim()) { setRecipientLookupStatus("Enter the recipient's bank account number."); return; }
+      setRecipientLookupLoading(true);
+      setRecipientBankName("");
+      try {
+        const response = await fetch("/api/recipients/bank-lookup", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ countryCode: recipientCountry, bankCode: recipientBank, accountNumber: recipientBankAccount }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Bank account verification failed.");
+        setRecipientBankName(data.accountName);
+        setRecipientLookupStatus(data.note ?? "Recipient account name matched by the provider test environment.");
+      } catch (error) {
+        setRecipientLookupStatus(error instanceof Error ? error.message : "Bank account verification failed.");
+      } finally { setRecipientLookupLoading(false); }
       return;
     }
 
@@ -363,37 +405,11 @@ export default function Home() {
 
   function confirmDemoPayment() {
     if (!bestQuote) return;
-    const id = "MRV-" + String(activities.length + 3).padStart(6, "0");
-    setActivities((current) => [{
-      id,
-      title: "Demo payment sent",
-      detail: bestQuote.label + " · " + destinationCurrency,
-      amount: "-" + money(Number(amount), sourceCurrency),
-      status: "Completed · Demo",
-      time: "Just now",
-    }, ...current]);
     setApproved(true);
   }
 
   function simulateUssd() {
-    if (!/^\+?[0-9]{7,15}$/.test(ussdPhone.replace(/[\s-]/g, ""))) {
-      setUssdResult("Enter a valid demo phone number (7–15 digits).");
-      return;
-    }
-    const parsedAmount = Number(ussdAmount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setUssdResult("Enter a valid amount.");
-      return;
-    }
-    setUssdResult("Demo USSD request created for " + ussdPhone + ". No telecom, bank or wallet was contacted.");
-    setActivities((current) => [{
-      id: "MRV-USSD-" + String(current.length + 1).padStart(4, "0"),
-      title: "USSD send simulation",
-      detail: "Recipient " + shortAddress(ussdPhone),
-      amount: "-" + money(parsedAmount, "USD"),
-      status: "Simulated · Awaiting demo confirmation",
-      time: "Just now",
-    }, ...current]);
+    setUssdResult("USSD is coming soon. No payment request was sent.");
   }
 
   function disconnectWallet(address: string) {
@@ -408,7 +424,7 @@ export default function Home() {
     { label: "Payments", icon: ArrowLeftRight, id: "payment" },
     { label: "Wallets", icon: Wallet, id: "wallets" },
     { label: "Activity", icon: Activity, id: "activity" },
-    { label: "USSD Preview", icon: Globe2, id: "ussd" },
+    { label: "USSD · Coming Soon", icon: Globe2, id: "ussd" },
   ];
   const sectionLabels: Record<string, string> = {
     home: "Home", payment: "Payments", wallets: "Wallets",
@@ -538,29 +554,36 @@ export default function Home() {
                 <div className="amount-field"><input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" min="0.01" step="0.01" required aria-label="Amount to send" /><select value={sourceCurrency} onChange={(event) => setSourceCurrency(event.target.value)} aria-label="Source currency">{["USD","EUR","GBP","CHF","NGN","KES","GHS"].map((currency) => <option key={currency}>{currency}</option>)}</select></div>
                 <div className="transfer-connector"><span><ArrowDownLeft size={15} /></span><i /></div>
                 <label className="field-label">RECIPIENT GETS</label>
-                <select className="recipient-method-select" value={recipientType} onChange={(event) => { setRecipientType(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); setRecipientReference(""); setRecipientBank(""); setRecipientBankAccount(""); setRecipientLookupStatus(""); setDestination(event.target.value === "local-bank" ? "bank" : "solana"); }} aria-label="Recipient destination">
+                <select className="recipient-method-select" value={recipientType} onChange={(event) => { setRecipientType(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); setRecipientReference(""); setRecipientBank(""); setRecipientBankAccount(""); setRecipientBankName(""); setRecipientLookupStatus(""); setDestination(event.target.value === "local-bank" ? "bank" : "solana"); }} aria-label="Recipient destination">
                   <option value="solana">SOL address</option>
                   <option value="myraven">MYRAVEN ID</option>
                   <option value="account">MYRAVEN account number</option>
-                  <option value="local-bank">Local bank / payment</option>
+                  <option value="local-bank">Local bank</option>
                 </select>
                 <label className="field-label preference-label">RECIPIENT IDENTIFIER</label>
                 {recipientType === "local-bank" ? <div className="local-bank-fields">
                   <label className="field-label">RECIPIENT COUNTRY</label>
-                  <select value={recipientCountry} onChange={(event) => { setRecipientCountry(event.target.value); setRecipientBank(""); setRecipientLookupStatus(""); }} aria-label="Recipient country">
-                    <option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CH">Switzerland</option><option value="EU">Euro area</option>
+                  <select value={recipientCountry} onChange={(event) => { setRecipientCountry(event.target.value); setRecipientBank(""); setRecipientBankName(""); setRecipientLookupStatus(""); }} aria-label="Recipient country">
+                    <option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="UG">Uganda</option><option value="TZ">Tanzania</option><option value="RW">Rwanda</option><option value="SL">Sierra Leone</option><option value="SN">Senegal</option><option value="CM">Cameroon</option><option value="CI">Côte d’Ivoire</option><option value="CG">Congo</option><option value="EG">Egypt</option><option value="ET">Ethiopia</option><option value="GA">Gabon</option><option value="IN">India</option><option value="MW">Malawi</option><option value="TD">Chad</option><option value="US">United States</option><option value="ZM">Zambia</option>
                   </select>
-                  <label className="field-label">BANK / PAYMENT PROVIDER</label>
-                  <select value={recipientBank} onChange={(event) => { setRecipientBank(event.target.value); setRecipientLookupStatus(""); }} aria-label="Recipient bank" disabled><option value="">Bank list loads from connected payout providers</option></select>
+                  <label className="field-label">BANK</label>
+                  <select value={recipientBank} onChange={(event) => { setRecipientBank(event.target.value); setRecipientBankName(""); setRecipientLookupStatus(""); }} aria-label="Recipient bank" disabled={bankDirectoryLoading || recipientBankOptions.length === 0}>
+                    <option value="">{bankDirectoryLoading ? "Loading banks…" : recipientBankOptions.length ? "Choose a bank" : "No banks returned for this country"}</option>
+                    {recipientBankOptions.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+                  </select>
                   <label className="field-label">RECIPIENT ACCOUNT NUMBER</label>
-                  <input value={recipientBankAccount} onChange={(event) => { setRecipientBankAccount(event.target.value); setRecipientLookupStatus(""); }} placeholder="Enter recipient account number" aria-label="Recipient bank account number" />
-                  <p className="recipient-lookup-status">Country selection is a preview. Live bank lists and account-name verification will appear when a payout provider is connected.</p>
+                  <input value={recipientBankAccount} onChange={(event) => { setRecipientBankAccount(event.target.value); setRecipientBankName(""); setRecipientLookupStatus(""); }} placeholder="Enter recipient account number" aria-label="Recipient bank account number" />
+                  <p className="recipient-lookup-status">{bankDirectoryLoading ? "Loading the selected country's supported banks…" : "Bank options come from Flutterwave's test bank directory. Account-name lookup verifies the account only; it does not send money."}</p>
                 </div> : <div className="recipient-lookup-row">
                   <input className="recipient-reference-input" value={recipientReference} onChange={(event) => { setRecipientReference(event.target.value); setRecipientProfile(null); setRecipientLookupStatus(""); }} placeholder={recipientType === "myraven" ? "MRV-XXXXXXXXXX" : recipientType === "account" ? "MYRAVEN account number" : "Paste Solana address"} aria-label="Recipient identifier" />
                 </div>}
                 {recipientType !== "local-bank" ? <button type="button" className="verify-recipient-button" onClick={verifyRecipient} disabled={recipientLookupLoading}>
                   <ShieldCheck size={13} /> {recipientLookupLoading ? "Checking recipient…" : recipientType === "solana" ? "Validate SOL address" : "Verify recipient"}
-                </button> : <button type="button" className="verify-recipient-button" onClick={verifyRecipient}><ShieldCheck size={13} /> Check bank details</button>}
+                </button> : <button type="button" className="verify-recipient-button" onClick={verifyRecipient} disabled={recipientLookupLoading || bankDirectoryLoading}><ShieldCheck size={13} /> {recipientLookupLoading ? "Checking account…" : "Verify account name"}</button>}
+                {recipientBankName ? <div className="recipient-verification-card">
+                  <div className="recipient-avatar">{recipientBankName.slice(0, 1).toUpperCase()}</div>
+                  <div className="recipient-verification-copy"><b>{recipientBankName}</b><small>{recipientBankOptions.find((bank) => bank.code === recipientBank)?.name || "Selected bank"} · {recipientCountry} · ••••{recipientBankAccount.slice(-4)}</small><em><Check size={11} /> Account name matched · Flutterwave test</em></div>
+                </div> : null}
                 {recipientProfile ? <div className="recipient-verification-card">
                   <div className="recipient-avatar">{(recipientProfile.displayName || "M").slice(0, 1).toUpperCase()}</div>
                   <div className="recipient-verification-copy">
@@ -742,11 +765,11 @@ export default function Home() {
 
           {activeSection === "ussd" ? (
           <section className="panel ussd-panel" id="ussd">
-            <div className="panel-heading"><div><span className="panel-kicker">INCLUSIVE PAYMENTS · DEMO</span><h2>USSD payment simulator</h2><p>Preview how a basic-phone user could start a payment without a smartphone app.</p></div><span className="step-badge">*384#</span></div>
+            <div className="panel-heading"><div><span className="panel-kicker">INCLUSIVE PAYMENTS · DEMO</span><h2>USSD payment simulator</h2><p>Preview how a basic-phone user could start a payment without a smartphone app.</p></div><span className="step-badge">COMING SOON</span></div>
             <div className="ussd-layout"><div className="ussd-phone"><div className="ussd-phone-top">MYRAVEN MOBILE</div><div className="ussd-screen"><b>MYRAVEN</b><span>1. Send money</span><span>2. Check balance</span><span>3. Add funds</span><span>4. Help</span><small>Demo USSD menu · No carrier connection</small></div><div className="ussd-keypad">1　 2　 3<br/>4　 5　 6<br/>7　 8　 9<br/>*　 0　 #</div></div>
               <div className="ussd-form"><label className="field-label">RECIPIENT PHONE</label><input value={ussdPhone} onChange={(event) => setUssdPhone(event.target.value)} placeholder="+234 800 000 0000" />
                 <label className="field-label">AMOUNT (USD DEMO)</label><input type="number" min="0.01" value={ussdAmount} onChange={(event) => setUssdAmount(event.target.value)} />
-                <button className="primary-action" onClick={simulateUssd}>Simulate USSD request <ArrowUpRight size={15} /></button>
+                <button className="primary-action" onClick={simulateUssd} disabled>USSD is coming soon <ArrowUpRight size={15} /></button>
                 {ussdResult ? <p className="ussd-result">{ussdResult}</p> : null}
               </div>
             </div>
@@ -756,7 +779,18 @@ export default function Home() {
           {activeSection === "safety" ? <section className="bottom-grid" id="safety">
             <article className="panel safety-panel"><div className="mini-panel-heading"><span className="safety-icon"><ShieldCheck size={17} /></span><span className="panel-kicker">PAYMENT SAFETY</span></div><h3>You stay in control.</h3><p>Every payment requires a clear review and explicit approval. A quote alone never authorizes a transaction.</p><div className="safety-points"><span><Check size={13} /> Fees shown before approval</span><span><Check size={13} /> No automatic fund movement</span><span><Check size={13} /> No blind payment retries</span></div></article>
           </section> : null}
-          {activeSection === "activity" ? <section className="panel activity-panel" id="activity"><div className="mini-panel-heading"><span className="panel-kicker">ALL ACTIVITY</span></div><div className="demo-activity-list">{activities.length ? activities.map((item) => <div className="demo-activity-item" key={item.id}><span className="activity-mark"><ArrowLeftRight size={14} /></span><span className="activity-description"><b>{item.title}</b><small>{item.detail} · {item.time}</small></span><span className="activity-amount"><b>{item.amount}</b><small>{item.status}</small></span></div>) : <div className="activity-empty"><Activity size={17} /><span><b>No activity yet</b><small>Verified deposits and real transaction events will appear here. Preview approvals stay clearly labelled.</small></span></div>}</div></section> : null}
+          {activeSection === "activity" ? <section className="panel activity-panel activity-centre" id="activity">
+            <div className="activity-centre-heading"><div><span className="panel-kicker">TRANSACTION RECORD CENTRE</span><h2>Activity</h2><p>Real transfers and funding progress only. Preview quotes and approvals are not recorded as completed transactions.</p></div><button type="button" className="connect-button" onClick={() => window.location.reload()}><RefreshCw size={13} /> Refresh</button></div>
+            <div className="activity-tabs" role="tablist" aria-label="Activity categories">
+              {([{key:"sent",label:"Sent"},{key:"received",label:"Received"},{key:"fund",label:"Fund"},{key:"pending",label:"Pending"}] as const).map((tab) => <button type="button" role="tab" aria-selected={activityFilter === tab.key} className={activityFilter === tab.key ? "activity-tab active" : "activity-tab"} key={tab.key} onClick={() => setActivityFilter(tab.key)}>{tab.label}<span>{activityCounts[tab.key]}</span></button>)}
+            </div>
+            <div className="activity-record-list">
+              {filteredActivities.length ? filteredActivities.map((item) => <article className="activity-record" key={item.id}>
+                <div className="activity-record-main"><span className="activity-mark"><ArrowLeftRight size={14} /></span><div className="activity-record-copy"><b>{item.title} · {item.counterparty}</b><small>{item.detail}</small><small>{item.time} · Ref {item.reference}</small></div><div className="activity-record-value"><b>{item.amount || "Amount unavailable"}</b><small className={item.status.toLowerCase().includes("completed") || item.status.toLowerCase().includes("confirmed") ? "activity-status-positive" : "activity-status-neutral"}>{item.status}</small></div></div>
+                {item.events?.length ? <div className="activity-event-list">{item.events.map((event, index) => <div className="activity-event" key={`${item.id}-${index}`}><i /><span><b>{event.stage}</b><small>{event.description} · {new Date(event.created_at).toLocaleString()}</small></span></div>)}</div> : null}
+              </article>) : <div className="activity-empty"><Activity size={17} /><span><b>No {activityFilter} records yet</b><small>{activityFilter === "fund" ? "Your real Flutterwave payments, conversion stages and verified wallet credits will appear here." : activityFilter === "pending" ? "Scheduled sends and unsettled transfers or funding requests will appear here." : activityFilter === "sent" ? "Confirmed transfers you send will appear here with recipient, amount, date and status." : "Confirmed incoming transfers will appear here with sender, amount and status."}</small></span></div>}
+            </div>
+          </section> : null}
           {activeSection === "notifications" ? <section className="panel activity-panel" id="notifications"><div className="mini-panel-heading"><span className="panel-kicker">NOTIFICATIONS</span></div><div className="activity-empty"><Bell size={17} /><span><b>No new notifications</b><small>Account alerts and important updates will appear here.</small></span></div></section> : null}
 
           <footer className="app-footer"><span>© {new Date().getFullYear()} MYRAVEN</span><span>Money moves. Intelligence connects.</span><span>TEST MODE · SOLANA DEVNET ONLY</span></footer>
@@ -764,7 +798,7 @@ export default function Home() {
       </section>
 
       {menuOpen ? <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="Close navigation" /> : null}
-      {approvalOpen && bestQuote ? <div className="modal-backdrop" role="presentation" onClick={() => setApprovalOpen(false)}><section className="approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-title" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setApprovalOpen(false)} aria-label="Close"><X size={18} /></button><span className="panel-kicker">PAYMENT REVIEW · SIMULATION</span><h2 id="approval-title">Review before you approve</h2><p>This is a preview only. No provider has been contacted and no funds can move.</p><div className="review-rows"><span>Recipient <b>{recipientProfile?.displayName ?? (recipientType === "solana" ? "External Solana wallet" : "Not verified")}</b></span><span>Recipient check <b>{recipientProfile ? "MYRAVEN profile matched" : recipientLookupStatus || "Not checked"}</b></span><span>Identifier <b>{recipientReference || "Not provided"}</b></span><span>You send <b>{money(Number(amount), sourceCurrency)}</b></span><span>Route <b>{bestQuote.label}</b></span><span>Estimated fee <b>{money(bestQuote.estimatedFee, sourceCurrency)}</b></span><span>Recipient receives <b>{money(bestQuote.recipientAmount, destinationCurrency)}</b></span></div>{approved ? <div className="approval-result"><Check size={16} /> Demo approval recorded locally. No transaction was submitted.</div> : <button className="primary-action" onClick={confirmDemoPayment}>Confirm demo approval <Check size={16} /></button>}<button className="cancel-review" onClick={() => setApprovalOpen(false)}>Go back</button></section></div> : null}
+      {approvalOpen && bestQuote ? <div className="modal-backdrop" role="presentation" onClick={() => setApprovalOpen(false)}><section className="approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-title" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setApprovalOpen(false)} aria-label="Close"><X size={18} /></button><span className="panel-kicker">PAYMENT REVIEW · SIMULATION</span><h2 id="approval-title">Review before you approve</h2><p>This is a preview only. No provider has been contacted and no funds can move.</p><div className="review-rows"><span>Recipient <b>{recipientProfile?.displayName ?? (recipientBankName || (recipientType === "solana" ? "External Solana wallet" : "Not verified"))}</b></span><span>Recipient check <b>{recipientProfile ? "MYRAVEN profile matched" : recipientBankName ? "Bank account name matched · test" : recipientLookupStatus || "Not checked"}</b></span><span>Identifier <b>{recipientType === "local-bank" ? `${recipientCountry} · ${recipientBankOptions.find((bank) => bank.code === recipientBank)?.name || "Bank not selected"} · ••••${recipientBankAccount.slice(-4)}` : recipientReference || "Not provided"}</b></span><span>You send <b>{money(Number(amount), sourceCurrency)}</b></span><span>Route <b>{bestQuote.label}</b></span><span>Estimated fee <b>{money(bestQuote.estimatedFee, sourceCurrency)}</b></span><span>Recipient receives <b>{money(bestQuote.recipientAmount, destinationCurrency)}</b></span></div>{approved ? <div className="approval-result"><Check size={16} /> Demo review approved locally. No transfer was submitted or recorded in Activity.</div> : <button className="primary-action" onClick={confirmDemoPayment}>Confirm demo approval <Check size={16} /></button>}<button className="cancel-review" onClick={() => setApprovalOpen(false)}>Go back</button></section></div> : null}
     </main>
   );
 }
