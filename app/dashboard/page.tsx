@@ -531,6 +531,7 @@ export default function Home() {
         <div className="nav-caption">PLATFORM</div>
         <nav className="side-nav">
           {nav.map(({ label, icon: Icon, id }) => <a className={activeSection === id ? "active" : ""} href={`#${id}`} key={id} onClick={() => { setActiveSection(id); setMenuOpen(false); }}><Icon size={17} />{label}{label === "Payments" ? <span className="nav-soon">NEW</span> : null}</a>)}
+          <a href="/intelligence" onClick={() => setMenuOpen(false)}><Sparkles size={17} />Intelligence</a>
           <ServiceMenu />
         </nav>
         <div className="nav-caption tools-caption">TOOLS</div>
