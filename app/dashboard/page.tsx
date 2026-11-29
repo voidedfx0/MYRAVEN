@@ -184,6 +184,7 @@ export default function Home() {
   const [recipientLookupStatus, setRecipientLookupStatus] = useState("");
   const [recipientLookupLoading, setRecipientLookupLoading] = useState(false);
   const [activities, setActivities] = useState<DemoActivity[]>([]);
+  const [activityRefreshing, setActivityRefreshing] = useState(false);
   const [activityFilter, setActivityFilter] = useState<ActivityCategory | "all">("all");
   const [ussdPhone, setUssdPhone] = useState("");
   const [ussdAmount, setUssdAmount] = useState("25");
@@ -209,6 +210,32 @@ export default function Home() {
 
   const bestQuote = useMemo(() => quotes.find((quote) => quote.id === selectedRoute) ?? quotes[0], [quotes, selectedRoute]);
   const filteredActivities = useMemo(() => activityFilter === "all" ? activities : activities.filter((item) => item.category === activityFilter), [activities, activityFilter]);
+
+  async function refreshActivity() {
+    setActivityRefreshing(true);
+    try {
+      const response = await fetch("/api/account/summary", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Activity could not be refreshed.");
+      const rows = Array.isArray(data.activity) ? data.activity : [];
+      setActivities(rows.map((item: Omit<DemoActivity, "time">) => ({
+        ...item,
+        time: item.created_at ? new Date(item.created_at).toLocaleString() : "",
+      })));
+    } finally {
+      setActivityRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    const refresh = () => { void refreshActivity().catch(() => undefined); };
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   const activityCounts = useMemo(() => ({
     all: activities.length,
     sent: activities.filter((item) => item.category === "sent").length,
@@ -843,7 +870,7 @@ export default function Home() {
             <article className="panel safety-panel"><div className="mini-panel-heading"><span className="safety-icon"><ShieldCheck size={17} /></span><span className="panel-kicker">PAYMENT SAFETY</span></div><h3>You stay in control.</h3><p>Every payment requires a clear review and explicit approval. A quote alone never authorizes a transaction.</p><div className="safety-points"><span><Check size={13} /> Fees shown before approval</span><span><Check size={13} /> No automatic fund movement</span><span><Check size={13} /> No blind payment retries</span></div></article>
           </section> : null}
           {activeSection === "activity" ? <section className="panel activity-panel activity-centre" id="activity">
-            <div className="activity-centre-heading"><div><span className="panel-kicker">TRANSACTION RECORD CENTRE</span><h2>Activity</h2><p>Real transfers and funding progress only. Preview quotes and approvals are not recorded as completed transactions.</p></div><button type="button" className="connect-button" onClick={() => window.location.reload()}><RefreshCw size={13} /> Refresh</button></div>
+            <div className="activity-centre-heading"><div><span className="panel-kicker">TRANSACTION RECORD CENTRE</span><h2>Activity</h2><p>Real transfers and funding progress only. Preview quotes and approvals are not recorded as completed transactions.</p></div><button type="button" className="connect-button" onClick={() => void refreshActivity().catch(() => undefined)} disabled={activityRefreshing}><RefreshCw size={13} className={activityRefreshing ? "animate-spin" : ""} /> {activityRefreshing ? "Checking…" : "Refresh status"}</button></div>
             <div className="activity-tabs" role="tablist" aria-label="Activity categories">
               {([{key:"all",label:"All"},{key:"sent",label:"Sent"},{key:"received",label:"Received"},{key:"fund",label:"Fund"},{key:"pending",label:"Pending"},{key:"proof",label:"On-chain proof"}] as const).map((tab) => <button type="button" role="tab" aria-selected={activityFilter === tab.key} className={activityFilter === tab.key ? "activity-tab active" : "activity-tab"} key={tab.key} onClick={() => setActivityFilter(tab.key)}>{tab.label}<span>{activityCounts[tab.key]}</span></button>)}
             </div>
