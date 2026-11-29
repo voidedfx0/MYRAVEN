@@ -414,7 +414,7 @@ export default function Home() {
     overview: "Overview", payment: "Payments", wallets: "Wallets",
     activity: "Activity", ussd: "USSD Preview", funding: "Funding", safety: "Payment safety",
   };
-  const greetingName = displayName.trim().split(/\\s+/)[0];
+  const greetingName = displayName.trim().split(/\s+/)[0];
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "M";
 
   return (
