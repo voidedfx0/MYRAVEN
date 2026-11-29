@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, Flame, MessageCircle, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, Flame, ShieldCheck, X } from "lucide-react";
 
 export default function FirecrawlAssistant() {
   const pathname = usePathname();
