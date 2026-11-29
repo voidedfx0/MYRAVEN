@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
-  Activity, ArrowLeftRight, Bell, LayoutDashboard, Menu, Settings2,
+  Activity, ArrowLeftRight, Bell, LayoutDashboard, Menu, Settings2, Flame,
   Smartphone, Wallet, WalletCards, X,
 } from "lucide-react";
 
@@ -14,6 +14,7 @@ const items = [
   { label: "Wallets", href: "/dashboard?section=wallets", icon: Wallet },
   { label: "Funding", href: "/dashboard?section=funding", icon: WalletCards },
   { label: "Activity", href: "/dashboard/activity", icon: Activity },
+  { label: "Firecrawl Intelligence", href: "/intelligence", icon: Flame },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Account details", href: "/dashboard/account-details", icon: Wallet },
   { label: "Settings", href: "/settings", icon: Settings2 },
