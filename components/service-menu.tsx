@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Clock3, CreditCard, Flame, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, X } from "lucide-react";
+import { ChevronDown, Clock3, CreditCard, Gamepad2, PiggyBank, ReceiptText, Smartphone, Trophy, X } from "lucide-react";
 
 const services = [
   { title: "Bill payments", group: "EVERYDAY PAYMENTS", icon: ReceiptText, detail: "Pay electricity, water, internet and TV subscriptions. Supported billers and countries will appear when the service launches." },
@@ -18,7 +18,7 @@ export default function ServiceMenu() {
     <>
       <details className="mrv-service-menu">
         <summary><span className="mrv-service-menu-label"><ReceiptText size={17} />Services</span><ChevronDown className="mrv-service-chevron" size={14} /></summary>
-        <div className="mrv-service-dropdown">\n          <a href="/intelligence" className="mrv-firecrawl-link"><Flame size={15} /><span>Firecrawl Intelligence</span><small>SPONSOR</small></a>
+        <div className="mrv-service-dropdown">
           {services.map((service) => {
             const Icon = service.icon;
             return <button type="button" key={service.title} onClick={() => setSelected(service)}>
@@ -52,10 +52,10 @@ export default function ServiceMenu() {
         .mrv-service-chevron{transition:transform .2s}
         .mrv-service-menu[open] .mrv-service-chevron{transform:rotate(180deg)}
         .mrv-service-dropdown{display:grid;gap:3px;padding:7px 0 4px 12px}
-        .mrv-service-dropdown button,.mrv-service-dropdown .mrv-firecrawl-link{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:#aaa6ba;text-align:left;font-size:11px;cursor:pointer}
-        .mrv-service-dropdown button:hover,.mrv-service-dropdown .mrv-firecrawl-link:hover{background:rgba(139,92,246,.1);color:#f3edff}
-        .mrv-service-dropdown button :global(svg),.mrv-service-dropdown .mrv-firecrawl-link :global(svg){color:#a78bfa;flex:none}
-        .mrv-service-dropdown button span,.mrv-service-dropdown .mrv-firecrawl-link span{flex:1}\n        .mrv-service-dropdown .mrv-firecrawl-link{border:1px solid rgba(167,139,250,.22);border-radius:9px;background:linear-gradient(100deg,rgba(139,92,246,.13),rgba(66,217,245,.06));color:#e9e4ff;text-decoration:none;font-size:11px}\n        .mrv-service-dropdown .mrv-firecrawl-link small{font-size:8px;letter-spacing:.08em;color:#9cecf6;border:1px solid rgba(84,217,239,.25);border-radius:20px;padding:3px 5px}
+        .mrv-service-dropdown button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:#aaa6ba;text-align:left;font-size:11px;cursor:pointer}
+        .mrv-service-dropdown button:hover{background:rgba(139,92,246,.1);color:#f3edff}
+        .mrv-service-dropdown button :global(svg){color:#a78bfa;flex:none}
+        .mrv-service-dropdown button span{flex:1}
         .mrv-service-dropdown button small{font-size:8px;letter-spacing:.08em;color:#c4b5fd;border:1px solid rgba(167,139,250,.22);border-radius:20px;padding:3px 5px}
         .mrv-service-backdrop{position:fixed;z-index:1200;inset:0;display:grid;place-items:center;padding:18px;background:rgba(3,3,10,.78);backdrop-filter:blur(11px)}
         .mrv-service-modal{position:relative;width:min(100%,420px);padding:27px;border:1px solid rgba(167,139,250,.3);border-radius:21px;background:linear-gradient(150deg,#1b1930,#0d0d16 75%);box-shadow:0 28px 90px rgba(0,0,0,.5);color:#f5f3ff}
